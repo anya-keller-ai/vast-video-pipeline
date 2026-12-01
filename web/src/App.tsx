@@ -41,9 +41,8 @@ import {
     h3FrameCountForDuration,
     areGuideFramesValid,
     guideFrameError,
-    MAX_GUIDE_FRAMES,
 } from './h3-generation'
-import type { GuideFrame, H3Resolution } from './h3-generation'
+import type { GuideFrame, H3DurationOption, H3Resolution } from './h3-generation'
 import { createDemoWebM } from './mock-video'
 import type { DemoVideoOptions } from './mock-video'
 import { cancelRealJob, getRuntimeConfig, runRealJob } from './real-connection'
@@ -85,8 +84,8 @@ const statusStyles = tv({
     },
 })
 
-type ModelFamily = 'h3' | 'h3-turbo' | 'pika' | 'seedvr2' | 'flashvsr-turbo' | 'flashvsr-base' | 'realesrgan-x2plus' | 'realesrgan-animevideo' | 'interpolation'
-type GenerationVariant = 'h3' | 'h3-turbo' | 'pika'
+type ModelFamily = 'pika' | 'seedvr2' | 'flashvsr-turbo' | 'flashvsr-base' | 'realesrgan-x2plus' | 'realesrgan-animevideo' | 'interpolation'
+type GenerationVariant = 'pika'
 
 type WorkspaceTab = 'generation' | 'upscale'
 type JobStatus = 'idle' | 'running' | 'complete' | 'error' | 'cancelled'
@@ -157,8 +156,6 @@ interface ProgressPanelProps {
 const PIKA_MAX_REFERENCE_IMAGES = 9
 
 const FAMILY_HEADINGS: Record<ModelFamily, string> = {
-    h3: 'MiniMax H3',
-    'h3-turbo': 'MiniMax H3 Turbo',
     pika: 'Pika H3 Flex',
     seedvr2: 'SeedVR2',
     'flashvsr-turbo': 'FlashVSR+ Turbo',
@@ -169,8 +166,6 @@ const FAMILY_HEADINGS: Record<ModelFamily, string> = {
 }
 
 const FAMILY_NOTES: Record<ModelFamily, string> = {
-    h3: 'Ref2V · 20 шагов · до 9 изображений · optional reference-video',
-    'h3-turbo': 'Ref2V · Turbo LoRA · 4 шага · до 9 изображений · optional reference-video',
     pika: 'Ref2VA · 6 шагов · до 9 изображений · optional reference-video (движение)',
     seedvr2: 'SeedVR2 3B / 7B / 7B Sharp · ×2 / ×4 · preserve source FPS/audio',
     'flashvsr-turbo': 'FlashVSR+ Turbo · ×2 / ×4 · быстрый · preserve source FPS/audio',
@@ -181,14 +176,10 @@ const FAMILY_NOTES: Record<ModelFamily, string> = {
 }
 
 const GENERATION_MODE_TITLES: Record<GenerationVariant, string> = {
-    h3: 'Base',
-    'h3-turbo': 'Turbo LoRA',
     pika: 'Pika H3 Flex',
 }
 
 const GENERATION_MODE_NOTES: Record<GenerationVariant, string> = {
-    h3: '20 шагов · без Turbo LoRA',
-    'h3-turbo': '4 шага · быстрый режим',
     pika: '6 шагов · расписание из манифеста адаптера',
 }
 
@@ -205,8 +196,6 @@ const INTERPOLATION_MODEL_OPTIONS: readonly { id: InterpolationModel; label: str
 const INTERPOLATION_MULTIPLIERS: readonly (2 | 3)[] = [2, 3]
 
 const MODEL_FAMILY_TABS: readonly { id: ModelFamily; label: string }[] = [
-    { id: 'h3', label: 'MiniMax H3' },
-    { id: 'h3-turbo', label: 'MiniMax H3 Turbo' },
     { id: 'pika', label: 'Pika H3 Flex' },
     { id: 'seedvr2', label: 'SeedVR2' },
     { id: 'flashvsr-turbo', label: 'FlashVSR+ Turbo' },
@@ -263,11 +252,12 @@ function App() {
     const [realConnection, setRealConnection] = createSignal<boolean | null>(null)
     const [modelBundles, setModelBundles] = createSignal<ModelBundlesSnapshot | null>(null)
     const [downloadProgressSamples, setDownloadProgressSamples] = createSignal<readonly ModelDownloadProgressSample[]>([])
-    const [activeFamily, setActiveFamily] = createSignal<ModelFamily>('h3')
+    const [activeFamily, setActiveFamily] = createSignal<ModelFamily>('pika')
     const [bundleActionError, setBundleActionError] = createSignal<string | null>(null)
     const [bundleStatusLoading, setBundleStatusLoading] = createSignal(true)
     const [mockPreviewFamily, setMockPreviewFamily] = createSignal<ModelFamily | null>(null)
     const [referenceVideo, setReferenceVideo] = createSignal<File | null>(null)
+    const [draftVideo, setDraftVideo] = createSignal<File | null>(null)
     const [referenceImages, setReferenceImages] = createSignal<File[]>([])
     const [referenceAudios, setReferenceAudios] = createSignal<File[]>([])
     const [guideFrames, setGuideFrames] = createSignal<GuideFrame[]>([])
@@ -275,16 +265,17 @@ function App() {
     let nextGuideId = 0
     const [generationPrompt, setGenerationPrompt] = createSignal('')
     const [generationDuration, setGenerationDuration] = createSignal<number>(H3_DURATION_OPTIONS[0]?.seconds ?? 0)
+    const maxGuideFrames = () => h3FrameCountForDuration(generationDuration()) ?? 0
     const [generationResolution, setGenerationResolution] = createSignal<H3Resolution>('standard')
     const [refImageSize, setRefImageSize] = createSignal<'match' | 'max'>('match')
-    const turboLoraEnabled = () => activeFamily() === 'h3-turbo'
+    const [draftToFull, setDraftToFull] = createSignal(false)
     const flashVsrVariant = (): FlashVsrVariant | null => {
         const family = activeFamily()
         return family === 'flashvsr-turbo' ? 'turbo' : family === 'flashvsr-base' ? 'base' : null
     }
     const upscaleModelFamily = () => UPSCALE_MODEL_FAMILIES[activeFamily()] ?? null
     const isInterpolation = () => activeFamily() === 'interpolation'
-    const isGenerationFamily = () => activeFamily() !== 'seedvr2' && flashVsrVariant() === null && upscaleModelFamily() === null && !isInterpolation()
+    const isGenerationFamily = () => activeFamily() === 'pika'
     const upscaleLabel = () => isInterpolation() ? 'моделью интерполяции кадров' : FAMILY_HEADINGS[activeFamily()]
     const [interpolationModel, setInterpolationModel] = createSignal<InterpolationModel>('rife_4_26')
     const [interpolationMultiplier, setInterpolationMultiplier] = createSignal<2 | 3>(2)
@@ -295,6 +286,7 @@ function App() {
     const [seedVrBatch, setSeedVrBatch] = createSignal(1)
     const [seedVrOverlap, setSeedVrOverlap] = createSignal(0)
     const [generationVideoError, setGenerationVideoError] = createSignal<string | null>(null)
+    const [draftVideoError, setDraftVideoError] = createSignal<string | null>(null)
     const [generationImageError, setGenerationImageError] = createSignal<string | null>(null)
     const [generationAudioError, setGenerationAudioError] = createSignal<string | null>(null)
     const [upscaleVideoError, setUpscaleVideoError] = createSignal<string | null>(null)
@@ -435,12 +427,6 @@ function App() {
     }
 
     const selectedBundleId = () => {
-        if (activeFamily() === 'h3') {
-            return 'h3_base'
-        }
-        if (activeFamily() === 'h3-turbo') {
-            return 'h3_turbo'
-        }
         if (activeFamily() === 'pika') {
             return 'pika_h3_flex_ref2va'
         }
@@ -486,6 +472,43 @@ function App() {
         setGenerationJob(createIdleJob())
     }
 
+    const selectDraftVideo = (files: File[]) => {
+        const file = files[0]
+        if (file === undefined) {
+            return
+        }
+        if (!file.name.toLowerCase().endsWith('.mp4')) {
+            setDraftVideoError('Исходный черновик должен быть MP4.')
+            return
+        }
+        const error = validateVideoFile(file)
+        if (error !== null) {
+            setDraftVideoError(error)
+            return
+        }
+
+        setDraftVideo(file)
+        setDraftVideoError(null)
+        setGenerationJob(createIdleJob())
+        const preview = document.createElement('video')
+        const previewUrl = URL.createObjectURL(file)
+        preview.preload = 'metadata'
+        preview.onloadedmetadata = () => {
+            const option = H3_DURATION_OPTIONS.reduce<H3DurationOption | null>((closest, candidate) => {
+                if (closest === null || Math.abs(candidate.seconds - preview.duration) < Math.abs(closest.seconds - preview.duration)) {
+                    return candidate
+                }
+                return closest
+            }, null)
+            if (option !== null && Math.abs(option.seconds - preview.duration) <= 0.1) {
+                setGenerationDuration(option.seconds)
+            }
+            URL.revokeObjectURL(previewUrl)
+        }
+        preview.onerror = () => URL.revokeObjectURL(previewUrl)
+        preview.src = previewUrl
+    }
+
     const selectUpscaleVideo = (files: File[]) => {
         const file = files[0]
         if (file === undefined) {
@@ -516,7 +539,7 @@ function App() {
     }
 
     const selectGuideImages = (files: File[]) => {
-        const validation = validateImageBatch(guideFrames().length, files, MAX_GUIDE_FRAMES)
+        const validation = validateImageBatch(guideFrames().length, files, maxGuideFrames())
         if (validation.accepted.length > 0) {
             setGuideFrames((current) => {
                 const next = [...current]
@@ -630,41 +653,31 @@ function App() {
     const startGeneration = () => {
         const requestedDuration = generationDuration()
         const generatedDuration = h3GeneratedDurationSeconds(requestedDuration)
-        if (!isPromptValid(generationPrompt())
+        if (!isGenerationFamily()
+            || !isPromptValid(generationPrompt())
             || generatedDuration === null
+            || (realConnection() && draftToFull() && draftVideo() === null)
             || (realConnection() && !areGuideFramesValid(guideFrames(), h3FrameCountForDuration(requestedDuration)))
             || generationJob().status === 'running') {
             return
         }
 
         if (realConnection()) {
-            if (activeFamily() === 'pika') {
-                if (selectedBundle()?.executionEnabled !== true) {
-                    return
-                }
-                startRealJob({
-                    mode: 'pika',
-                    prompt: generationPrompt().trim(),
-                    images: referenceImages(),
-                    video: referenceVideo(),
-                    audios: referenceAudios(),
-                    durationSeconds: requestedDuration,
-                    resolution: generationResolution(),
-                    seed: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
-                    refImageSize: refImageSize(),
-                    guides: guideFrames(),
-                }, 'generation')
+            if (selectedBundle()?.executionEnabled !== true) {
                 return
             }
             startRealJob({
-                mode: 'generation',
+                mode: 'pika',
                 prompt: generationPrompt().trim(),
                 images: referenceImages(),
                 video: referenceVideo(),
+                draftVideo: draftToFull() ? draftVideo() : null,
                 audios: referenceAudios(),
                 durationSeconds: requestedDuration,
-                resolution: generationResolution(),
-                turboLora: turboLoraEnabled(),
+                resolution: draftToFull() ? 'standard' : generationResolution(),
+                seed: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
+                refImageSize: refImageSize(),
+                draftToFull: draftToFull(),
                 guides: guideFrames(),
             }, 'generation')
             return
@@ -846,10 +859,14 @@ function App() {
                                                     generationPrompt={generationPrompt()}
                                                     generationDuration={generationDuration()}
                                                     generationResolution={generationResolution()}
-                                                    generationVariant={isGenerationFamily() ? activeFamily() as GenerationVariant : 'h3'}
+                                                    generationVariant="pika"
                                                     maxReferenceImages={maxReferenceImages()}
                                                     refImageSize={refImageSize()}
                                                     onRefImageSize={setRefImageSize}
+                                                    draftToFull={draftToFull()}
+                                                    onDraftToFull={setDraftToFull}
+                                                    draftVideo={draftVideo()}
+                                                    draftVideoError={draftVideoError()}
                                                     blockedReason={selectedBundle()?.executionEnabled === false ? selectedBundle()?.executionBlockedReason ?? 'Запуск заблокирован.' : null}
                                                     generationVideoError={generationVideoError()}
                                                     generationImageError={generationImageError()}
@@ -876,6 +893,12 @@ function App() {
                                                     isGenerationRunning={isGenerationRunning()}
                                                     isUpscaleRunning={isUpscaleRunning()}
                                                     onGenerationVideo={selectGenerationVideo}
+                                                    onDraftVideo={selectDraftVideo}
+                                                    onRemoveDraftVideo={() => {
+                                                        setDraftVideo(null)
+                                                        setDraftVideoError(null)
+                                                        setGenerationJob(createIdleJob())
+                                                    }}
                                                     onReferenceImages={selectReferenceImages}
                                                     onReferenceAudios={selectReferenceAudios}
                                                     onRemoveReferenceAudio={(file) => {
@@ -1089,6 +1112,10 @@ interface StudioProps {
     maxReferenceImages: number
     refImageSize: 'match' | 'max'
     onRefImageSize: (size: 'match' | 'max') => void
+    draftToFull: boolean
+    onDraftToFull: (enabled: boolean) => void
+    draftVideo: File | null
+    draftVideoError: string | null
     blockedReason: string | null
     generationVideoError: string | null
     generationImageError: string | null
@@ -1115,6 +1142,8 @@ interface StudioProps {
     isGenerationRunning: boolean
     isUpscaleRunning: boolean
     onGenerationVideo: (files: File[]) => void
+    onDraftVideo: (files: File[]) => void
+    onRemoveDraftVideo: () => void
     onReferenceImages: (files: File[]) => void
     onRemoveGenerationVideo: () => void
     onRemoveReferenceImage: (file: File) => void
@@ -1133,11 +1162,15 @@ interface StudioProps {
 
 function Studio(props: StudioProps) {
     const generatedDuration = () => h3GeneratedDurationSeconds(props.generationDuration)
+    const guideFrameLimit = () => h3FrameCountForDuration(props.generationDuration) ?? 0
     const selectedResolution = () => H3_RESOLUTION_OPTIONS.find((option) => option.id === props.generationResolution) ?? { id: 'standard' as const, label: 'Стандарт', width: H3_OUTPUT_WIDTH, height: H3_OUTPUT_HEIGHT }
     const durationHelp = () => {
         const duration = generatedDuration()
         if (duration === null) {
             return 'Выбери длительность из списка.'
+        }
+        if (props.draftToFull && props.draftVideo !== null) {
+            return `Длительность и число кадров берутся из draft MP4 (${duration.toFixed(3)} с). Опорные кадры используют эту сетку.`
         }
         if (!props.realConnection) {
             return `Mock-демо будет длиться ${duration.toFixed(3)} с; H3 и разрешение не проверяются.`
@@ -1147,6 +1180,7 @@ function Studio(props: StudioProps) {
     const generationCanRun = () => props.blockedReason === null
         && isPromptValid(props.generationPrompt)
         && (!props.realConnection || areGuideFramesValid(props.guideFrames, h3FrameCountForDuration(props.generationDuration)))
+        && (!props.realConnection || !props.draftToFull || props.draftVideo !== null)
         && h3FrameCountForDuration(props.generationDuration) !== null
         && !props.isGenerationRunning
     const upscaleCanRun = () => props.upscaleVideo !== null && !props.isUpscaleRunning
@@ -1333,9 +1367,9 @@ function Studio(props: StudioProps) {
                                     <div class="field-title-row">
                                         <div>
                                             <label class="field-label" for="guide-images">Опорные кадры</label>
-                                            <p id="guide-images-help" class="field-help">Картинка «прибивается» к выбранному кадру: видео пройдёт через неё. Максимум {MAX_GUIDE_FRAMES}, кадр от 0 до {(h3FrameCountForDuration(props.generationDuration) ?? 1) - 1}.</p>
+                                            <p id="guide-images-help" class="field-help">Картинка «прибивается» к выбранному кадру: видео пройдёт через неё. Максимум {guideFrameLimit()}, кадр от 0 до {guideFrameLimit() - 1}.</p>
                                         </div>
-                                        <span class="image-count">{props.guideFrames.length} / {MAX_GUIDE_FRAMES}</span>
+                                        <span class="image-count">{props.guideFrames.length} / {guideFrameLimit()}</span>
                                     </div>
                                     <UploadSurface
                                         id="guide-images"
@@ -1344,7 +1378,7 @@ function Studio(props: StudioProps) {
                                         acceptedFormats="ИЗОБРАЖЕНИЯ"
                                         accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                                         multiple
-                                        disabled={props.isGenerationRunning || props.guideFrames.length >= MAX_GUIDE_FRAMES}
+                                        disabled={props.isGenerationRunning || props.guideFrames.length >= guideFrameLimit()}
                                         error={props.guideError}
                                         onFiles={props.onGuideImages}
                                     />
@@ -1395,6 +1429,7 @@ function Studio(props: StudioProps) {
                                 <select
                                     id="generation-duration"
                                     value={String(h3FrameCountForDuration(props.generationDuration) ?? '')}
+                                    disabled={props.draftToFull}
                                     onChange={(event) => props.onGenerationDuration(Number(event.currentTarget.value) / H3_FRAMES_PER_SECOND)}
                                     aria-describedby="generation-duration-help"
                                 >
@@ -1408,7 +1443,8 @@ function Studio(props: StudioProps) {
                                 <label class="field-label" for="generation-resolution">Разрешение</label>
                                 <select
                                     id="generation-resolution"
-                                    value={props.generationResolution}
+                                    value={props.draftToFull ? 'standard' : props.generationResolution}
+                                    disabled={props.draftToFull}
                                     onChange={(event) => props.onGenerationResolution(event.currentTarget.value === 'draft' ? 'draft' : 'standard')}
                                     aria-describedby="generation-resolution-help"
                                 >
@@ -1416,7 +1452,7 @@ function Studio(props: StudioProps) {
                                         {(option) => <option value={option.id}>{formatH3Resolution(option)}</option>}
                                     </For>
                                 </select>
-                                <p id="generation-resolution-help" class="field-help">Черновик в 4,8 раза меньше пикселей: быстрее и легче по памяти, удобен для проверки промта и референсов. Шаги и LoRA не меняются.</p>
+                                <p id="generation-resolution-help" class="field-help">{props.draftToFull ? 'Финальный размер refinement: 1344×768.' : 'Черновик в 4,8 раза меньше пикселей: быстрее и легче по памяти, удобен для проверки промта и референсов. Шаги и LoRA не меняются.'}</p>
                             </div>
                             <div class="field-group">
                                 <span class="field-label">Режим генерации</span>
@@ -1432,7 +1468,37 @@ function Studio(props: StudioProps) {
                                         <option value="match">match — по площади кадра (быстрее)</option>
                                         <option value="max">max — 2048 px, лучшая идентичность (может быть в разы медленнее)</option>
                                     </select>
-                                    <p class="field-help">Изображения задают внешний вид, видео — только движение. Назначь роли явно: «{'<Picture 1>'} — внешний вид персонажа, {'<Video 1>'} — только движение». Лимит промта Pika: 8 000 символов.</p>
+                                    <label class="toggle-card" for="pika-draft-to-full">
+                                        <input
+                                            id="pika-draft-to-full"
+                                            type="checkbox"
+                                            checked={props.draftToFull}
+                                            onChange={(event) => props.onDraftToFull(event.currentTarget.checked)}
+                                        />
+                                        <span class="toggle-card__copy">
+                                            <span class="toggle-card__title">Черновик → полный размер</span>
+                                            <span class="field-help">Обработать уже готовый MP4: поднять кадры до 1344×768 и уточнить Pika. Новый черновик не генерируется; длительность и звук берутся из файла.</span>
+                                        </span>
+                                    </label>
+                                    <Show when={props.draftToFull && props.realConnection}>
+                                        <div class="field-group">
+                                            <label class="field-label" for="pika-draft-video">Готовый черновик (MP4)</label>
+                                            <UploadSurface
+                                                id="pika-draft-video"
+                                                title="Исходный draft MP4"
+                                                description="Одно готовое видео · H3 24 fps · с аудио"
+                                                acceptedFormats="MP4 · 1 ФАЙЛ"
+                                                accept="video/mp4,.mp4"
+                                                disabled={props.isGenerationRunning}
+                                                error={props.draftVideoError}
+                                                onFiles={props.onDraftVideo}
+                                            />
+                                            <Show when={props.draftVideo} keyed>
+                                                {(file) => <SelectedVideo file={file} disabled={props.isGenerationRunning} onRemove={props.onRemoveDraftVideo} />}
+                                            </Show>
+                                        </div>
+                                    </Show>
+                                    <p class="field-help">Изображения задают внешний вид, optional motion-reference video — движение; исходный draft загружается отдельно. Назначай роли явно: «{'<Picture 1>'} — внешний вид персонажа, {'<Video 1>'} — только движение». Лимит промта Pika: 8 000 символов.</p>
                                 </Show>
                             </div>
                         </fieldset>
@@ -1449,7 +1515,7 @@ function Studio(props: StudioProps) {
                                 onClick={() => props.onStartGeneration()}
                                 aria-describedby="generation-action-help"
                             >
-                                {props.isGenerationRunning ? props.realConnection ? 'Генерирую…' : 'Готовлю demo…' : 'Сгенерировать видео'}
+                                {props.isGenerationRunning ? props.realConnection ? 'Обрабатываю…' : 'Готовлю demo…' : props.draftToFull ? 'Поднять разрешение' : 'Сгенерировать видео'}
                             </button>
                         </div>
                         <p id="generation-action-help" class="sr-only">

@@ -2,19 +2,21 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TypedDict, cast
 
-if TYPE_CHECKING:
-    from .workflows import ComfyPrompt
+type JsonValue = (
+    str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
+)
+
+
+class WorkflowNode(TypedDict):
+    class_type: str
+    inputs: dict[str, JsonValue]
+
+
+type ComfyPrompt = dict[str, WorkflowNode]
 
 GUIDE_NODE_CLASS = "MiniMaxH3AddGuide"
-# The node itself has no limit; the official template uses four anchor images.
-MAX_GUIDES = 4
-
-# Node ids: guide nodes 70+, their LoadImage inputs 80+ (ids 20-29, 40-41, 50-52
-# belong to references, reference video and audio).
-_GUIDE_NODE_BASE_ID = 70
-_GUIDE_IMAGE_BASE_ID = 80
 
 # Ids of the shared H3 graph nodes the guides are wired into.
 _PROMPT_NODE_ID = "7"
@@ -39,8 +41,11 @@ class GuideFrame:
 
 
 def validate_guides(guides: Sequence[GuideFrame], frame_count: int) -> None:
-    if len(guides) > MAX_GUIDES:
-        raise ValueError(f"Опорных кадров не больше {MAX_GUIDES}.")
+    if len(guides) > frame_count:
+        raise ValueError(
+            "Число опорных изображений не может превышать число кадров клипа "
+            + f"({frame_count})."
+        )
     frames = [guide.frame for guide in guides]
     for frame in frames:
         if not 0 <= frame < frame_count:
@@ -59,10 +64,13 @@ def apply_guides(
     Does nothing without guides, so graphs without them stay unchanged.
     """
     validate_guides(guides, frame_count)
-    previous_output = [_PROMPT_NODE_ID, 0]
-    for index, guide in enumerate(guides):
-        node_id = str(_GUIDE_NODE_BASE_ID + index)
-        image_id = str(_GUIDE_IMAGE_BASE_ID + index)
+    numeric_ids = (int(node_id) for node_id in graph if node_id.isdecimal())
+    next_node_id = max(numeric_ids, default=0) + 1
+    previous_output = _link(_PROMPT_NODE_ID)
+    for guide in guides:
+        image_id = str(next_node_id)
+        node_id = str(next_node_id + 1)
+        next_node_id += 2
         graph[image_id] = {
             "class_type": "LoadImage",
             "inputs": {"image": guide.filename},
@@ -71,12 +79,16 @@ def apply_guides(
             "class_type": GUIDE_NODE_CLASS,
             "inputs": {
                 "positive": previous_output,
-                "vae": [_VAE_NODE_ID, 0],
-                "latent": [_PROMPT_NODE_ID, 1],
-                "image": [image_id, 0],
+                "vae": _link(_VAE_NODE_ID),
+                "latent": _link(_PROMPT_NODE_ID, 1),
+                "image": _link(image_id),
                 "frame_idx": guide.frame,
             },
         }
-        previous_output = [node_id, 0]
+        previous_output = _link(node_id)
     if guides:
         graph[_GUIDER_NODE_ID]["inputs"]["conditioning"] = previous_output
+
+
+def _link(node_id: str, output: int = 0) -> JsonValue:
+    return cast(JsonValue, [node_id, output])

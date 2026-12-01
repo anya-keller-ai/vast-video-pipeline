@@ -31,10 +31,10 @@ async function openStudio(page: Page): Promise<void> {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Мастерская моделей' })).toBeVisible()
     await page.getByRole('button', { name: 'Открыть mock-форму без моделей' }).click()
-    await expect(page.getByRole('heading', { name: 'MiniMax H3', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true })).toBeVisible()
 }
 
-test('opens nine independent model tabs without downloading on load or switching', async ({ page }) => {
+test('opens seven remaining model tabs without downloading on load or switching', async ({ page }) => {
     const externalRequests: string[] = []
     const bundleRequests: string[] = []
     page.on('request', (request) => {
@@ -49,20 +49,22 @@ test('opens nine independent model tabs without downloading on load or switching
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Мастерская моделей' })).toBeVisible()
     await expect(page.getByText('локальный mock · без загрузок')).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'MiniMax H3', exact: true })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'MiniMax H3 Turbo' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'MiniMax H3', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: 'MiniMax H3 Turbo', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: 'Дорисовка по маске', exact: true })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: 'Pika H3 Flex' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Pika H3 Flex' })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('tab', { name: 'SeedVR2' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'FlashVSR+ Turbo' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'FlashVSR+ Base' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'NVIDIA Regenerate 2K' })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: 'MiniMax H3 Fast' })).toHaveCount(0)
-    await expect(page.getByRole('tab')).toHaveCount(9)
+    await expect(page.getByRole('tab')).toHaveCount(7)
     await expect(page.getByRole('tab', { name: 'HY-OmniWeaving' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Загрузка доступна только в реальном режиме' })).toBeDisabled()
 
     const initialBundleRequestCount = bundleRequests.length
-    for (const family of ['MiniMax H3 Turbo', 'Pika H3 Flex', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3', 'Повышение FPS', 'MiniMax H3']) {
+    for (const family of ['Pika H3 Flex', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3', 'Повышение FPS']) {
         await page.getByRole('tab', { name: family, exact: true }).click()
     }
     expect(bundleRequests).toHaveLength(initialBundleRequestCount)
@@ -82,6 +84,8 @@ test('Pika form has image and motion-video references without turbo toggle', asy
     await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true })).toBeVisible()
     await expect(page.locator('#generation-video')).toHaveCount(1)
     await expect(page.locator('#turbo-lora')).toHaveCount(0)
+    await expect(page.getByLabel('Черновик → полный размер')).toBeVisible()
+    await expect(page.getByLabel('Черновик → полный размер')).not.toBeChecked()
     await expect(page.getByText('0 / 9', { exact: true })).toBeVisible()
 })
 
@@ -158,7 +162,7 @@ test('creates a playable generation demo and provides a download', async ({ page
     await expect(resolution.locator('option')).toHaveText(['Стандарт · 1344×768', 'Черновик · 608×352'])
     await expect(duration.locator('option')).toHaveCount(15)
     await expect(duration.locator('option').nth(10)).toHaveText('12.250 с · 294 кадр.')
-    await expect(page.getByText('20 шагов · без Turbo LoRA')).toBeVisible()
+    await expect(page.getByText('6 шагов · расписание из манифеста адаптера')).toBeVisible()
     await expect(page.getByText(/Mock-демо будет длиться 5\.167 с/)).toBeVisible()
     await duration.selectOption('141')
     await expect(page.getByText(/Mock-демо будет длиться 5\.875 с/)).toBeVisible()

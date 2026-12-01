@@ -64,6 +64,8 @@ export type RealJobOptions = (RealJobMediaOptions & GuideOptions & {
     resolution: H3Resolution
     seed: number
     refImageSize: 'match' | 'max'
+    draftToFull?: boolean
+    draftVideo?: File | null
 })
 
 export async function getRuntimeConfig(signal: AbortSignal): Promise<RuntimeConfig> {
@@ -102,6 +104,12 @@ export async function runRealJob(
         if (options.mode === 'pika' && options.images.length === 0 && options.video === null) {
             throw new Error('Pika Ref2VA требует изображение или видео-референс.')
         }
+        if (options.mode === 'pika' && options.draftToFull && options.draftVideo == null) {
+            throw new Error('Для refinement загрузите готовый draft MP4.')
+        }
+        if (options.mode === 'pika' && !options.draftToFull && options.draftVideo != null) {
+            throw new Error('Исходный draft доступен только при включённом refinement.')
+        }
         const imageIds: string[] = []
         for (const image of options.images) {
             const id = await uploadFile(image, onUpdate, signal)
@@ -117,6 +125,12 @@ export async function runRealJob(
         const videoId = options.video === null ? null : await uploadFile(options.video, onUpdate, signal)
         if (videoId !== null) {
             uploadedIds.push(videoId)
+        }
+        const draftVideoId = options.mode === 'pika' && options.draftVideo != null
+            ? await uploadFile(options.draftVideo, onUpdate, signal)
+            : null
+        if (draftVideoId !== null) {
+            uploadedIds.push(draftVideoId)
         }
         const guides: { imageId: string; frame: number }[] = []
         if (options.mode === 'generation' || options.mode === 'pika') {
@@ -139,25 +153,27 @@ export async function runRealJob(
                 referenceAudioIds: audioIds,
                 ...guidesBody,
             }
-            : options.mode === 'interpolate'
-                ? { mode: options.mode, videoId, model: options.model, multiplier: options.multiplier }
-                : options.mode === 'upscale_model'
-                    ? { mode: options.mode, videoId, model: options.model }
-                    : options.mode === 'flashvsr'
-                        ? { mode: options.mode, videoId, scale: options.scale, variant: options.variant }
-                        : options.mode === 'pika'
-                            ? {
-                                mode: options.mode,
-                                prompt: options.prompt,
-                                referenceImageIds: imageIds,
-                                referenceVideoId: videoId,
-                                durationSeconds: options.durationSeconds,
-                                resolution: options.resolution,
-                                seed: options.seed,
-                                refImageSize: options.refImageSize,
-                                referenceAudioIds: audioIds,
-                                ...guidesBody,
-                            }
+            : options.mode === 'pika'
+                ? {
+                    mode: options.mode,
+                    prompt: options.prompt,
+                    referenceImageIds: imageIds,
+                    referenceVideoId: videoId,
+                    durationSeconds: options.durationSeconds,
+                    resolution: options.resolution,
+                    seed: options.seed,
+                    refImageSize: options.refImageSize,
+                    draftToFull: options.draftToFull ?? false,
+                    draftVideoId,
+                    referenceAudioIds: audioIds,
+                    ...guidesBody,
+                }
+                : options.mode === 'interpolate'
+                    ? { mode: options.mode, videoId, model: options.model, multiplier: options.multiplier }
+                    : options.mode === 'upscale_model'
+                        ? { mode: options.mode, videoId, model: options.model }
+                        : options.mode === 'flashvsr'
+                            ? { mode: options.mode, videoId, scale: options.scale, variant: options.variant }
                             : { mode: options.mode, videoId, scale: options.scale, model: options.model, batchSize: options.batchSize, temporalOverlap: options.temporalOverlap }
         let job = parseJob(await requestJson('/api/jobs', signal, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),

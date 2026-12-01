@@ -41,7 +41,7 @@ class FlashVsrPromptTests(unittest.TestCase):
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 build_flashvsr_prompt(
-                    kwargs.get("job_id", "j"),
+                    str(kwargs.get("job_id", "j")),
                     "c.mp4",
                     str(kwargs["variant"]),
                     int(kwargs["scale"]),

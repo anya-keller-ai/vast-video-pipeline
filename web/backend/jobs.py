@@ -29,9 +29,14 @@ from .frame_interpolation import (
     build_interpolation_prompt,
 )
 from .h3_guides import GuideFrame, GuideRequest
-from .media import normalize_reference_video, probe_video
+from .media import count_video_frames, normalize_reference_video, probe_video
 from .model_bundles import ModelBundleManager
-from .pika import PIKA_SAVE_NODE_ID, build_pika_ref2va_prompt
+from .pika import (
+    PIKA_DRAFT_TO_FULL_NODE_CLASSES,
+    PIKA_SAVE_NODE_ID,
+    build_pika_ref2va_prompt,
+    validate_pika_draft_metadata,
+)
 from .readiness import ReadinessManager
 from .uploads import UploadedFile, UploadStore
 from .upscale_model import (
@@ -41,6 +46,7 @@ from .upscale_model import (
 )
 from .workflows import (
     H3_DEFAULT_RESOLUTION,
+    H3_GENERATION_CONFIG,
     H3_MAX_REFERENCE_AUDIOS,
     H3_MAX_REFERENCE_SECONDS,
     H3_MIN_REFERENCE_SECONDS,
@@ -50,7 +56,12 @@ from .workflows import (
 )
 
 JobMode = Literal[
-    "generation", "upscale", "pika", "flashvsr", "upscale_model", "interpolate"
+    "generation",
+    "upscale",
+    "pika",
+    "flashvsr",
+    "upscale_model",
+    "interpolate",
 ]
 JobStatus = Literal["queued", "running", "complete", "error", "cancelled"]
 TERMINAL_STATUSES = frozenset({"complete", "error", "cancelled"})
@@ -157,7 +168,7 @@ class JobManager:
         if len(reference_audio_ids or []) > H3_MAX_REFERENCE_AUDIOS:
             raise JobRequestError(
                 f"H3 Ref2V поддерживает не больше {H3_MAX_REFERENCE_AUDIOS} "
-                "аудио-референсов."
+                + "аудио-референсов."
             )
 
         job_id = uuid.uuid4().hex
@@ -239,6 +250,8 @@ class JobManager:
         reference_audio_ids: list[str] | None = None,
         resolution: str = H3_DEFAULT_RESOLUTION,
         guides: Sequence[GuideRequest] = (),
+        draft_to_full: bool = False,
+        draft_video_id: str | None = None,
     ) -> dict[str, object]:
         async with self._submit_lock:
             return await self._start_pika_generation(
@@ -251,6 +264,8 @@ class JobManager:
                 reference_audio_ids,
                 resolution,
                 guides,
+                draft_to_full,
+                draft_video_id,
             )
 
     async def _start_pika_generation(
@@ -264,12 +279,20 @@ class JobManager:
         reference_audio_ids: list[str] | None = None,
         resolution: str = H3_DEFAULT_RESOLUTION,
         guides: Sequence[GuideRequest] = (),
+        draft_to_full: bool = False,
+        draft_video_id: str | None = None,
     ) -> dict[str, object]:
         bundle_id = "pika_h3_flex_ref2va"
         await self._require_ready(bundle_id)
+        if draft_to_full:
+            await self._require_nodes(bundle_id, PIKA_DRAFT_TO_FULL_NODE_CLASSES)
+        elif draft_video_id is not None:
+            raise JobRequestError("draftVideoId доступен только в режиме refinement.")
         await self._require_gpu_idle()
         if not prompt.strip():
             raise JobRequestError("Для Pika нужен непустой промт.")
+        if draft_to_full and draft_video_id is None:
+            raise JobRequestError("Для refinement загрузите готовый draft MP4.")
         job_id = uuid.uuid4().hex
         uploaded: list[UploadedFile] = []
         derived_paths: list[Path] = []
@@ -292,6 +315,24 @@ class JobManager:
                 GuideFrame(file.filename, guide.frame)
                 for file, guide in zip(guide_files, guides, strict=True)
             ]
+            draft_filename = None
+            workflow_duration = duration_seconds
+            if draft_video_id is not None:
+                draft_file = self._get_uploaded_file(draft_video_id, "video")
+                uploaded.append(draft_file)
+                draft_metadata = await probe_video(draft_file.path)
+                frame_count = await count_video_frames(draft_file.path)
+                try:
+                    validate_pika_draft_metadata(
+                        draft_file.filename,
+                        draft_metadata.frame_rate,
+                        draft_metadata.has_audio,
+                        frame_count,
+                    )
+                except ValueError as error:
+                    raise JobRequestError(str(error)) from error
+                workflow_duration = frame_count / H3_GENERATION_CONFIG.fps
+                draft_filename = draft_file.filename
             reference_video = None
             if reference_video_id is not None:
                 source_video = self._get_uploaded_file(reference_video_id, "video")
@@ -317,12 +358,14 @@ class JobManager:
                     job_id,
                     [image.filename for image in images],
                     reference_video,
-                    duration_seconds,
+                    workflow_duration,
                     seed,
                     ref_image_size,
                     reference_audios=[audio.filename for audio in audios],
                     resolution=resolution,
                     guides=guide_frames,
+                    draft_to_full=draft_to_full,
+                    draft_video=draft_filename,
                 )
             except ValueError as error:
                 raise JobRequestError(str(error)) from error

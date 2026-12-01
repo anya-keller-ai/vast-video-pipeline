@@ -75,7 +75,7 @@ async function mockRealApi(page: Page): Promise<unknown[]> {
     })
     await page.goto('/')
     await expect(page.getByText('Vast · реальные модели и GPU', { exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'MiniMax H3', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true })).toBeVisible()
     expect(errors).toEqual([])
     return requests
 }
@@ -91,7 +91,7 @@ async function expectRealOutput(page: Page, mode: 'generation' | 'upscale'): Pro
 }
 
 test('shows current model download speed and ETA from recent bundle snapshots', async ({ page }) => {
-    const bundleId = 'h3_base'
+    const bundleId = 'pika_h3_flex_ref2va'
     const bundleSpec = modelManifest.bundles.find((bundle) => bundle.id === bundleId)
     if (bundleSpec === undefined) {
         throw new Error(`Missing test bundle ${bundleId}`)
@@ -158,7 +158,7 @@ test('shows current model download speed and ETA from recent bundle snapshots', 
     await expect(telemetry).toContainText(/Осталось: ~\d+ (?:с|мин|ч)/)
 })
 
-test('real mode sends prompt, all nine images and video then previews server output', async ({ page }) => {
+test('real Pika mode sends prompt, all nine images and video then previews server output', async ({ page }) => {
     const requests = await mockRealApi(page)
     await page.locator('#generation-images').setInputFiles(Array.from({ length: 9 }, (_, index) => ({
         name: `reference-${index + 1}.png`, mimeType: 'image/png', buffer: PNG_FIXTURE,
@@ -179,10 +179,11 @@ test('real mode sends prompt, all nine images and video then previews server out
     await expectRealOutput(page, 'generation')
     expect(requests).toHaveLength(1)
     expect(requests[0]).toEqual({
-        mode: 'generation', prompt: 'Cinematic <Picture 1> and <Video 1>, preserve subjects.',
+        mode: 'pika', prompt: 'Cinematic <Picture 1> and <Video 1>, preserve subjects.',
         referenceImageIds: Array.from({ length: 9 }, () => expect.any(String) as unknown), referenceVideoId: expect.any(String),
         referenceAudioIds: [expect.any(String) as unknown, expect.any(String) as unknown],
-        durationSeconds: 8, resolution: 'draft', turboLora: false,
+        durationSeconds: 8, resolution: 'draft', seed: expect.any(Number), refImageSize: 'match',
+        draftToFull: false, draftVideoId: null,
     })
     await expect(page.getByText('Mock', { exact: true })).toHaveCount(0)
 })
@@ -234,24 +235,40 @@ test('real mode sends audio references from the Pika tab', async ({ page }) => {
     await page.getByRole('tab', { name: 'Pika H3 Flex' }).click()
     await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
     await page.locator('#generation-audios').setInputFiles({ name: 'voice.wav', mimeType: 'audio/wav', buffer: Buffer.from('RIFF') })
-    await page.locator('#generation-resolution').selectOption('draft')
+    await page.locator('#generation-video').setInputFiles({ name: 'motion.webm', mimeType: 'video/webm', buffer: await makePlayableWebM(page, 2_100) })
     await page.getByLabel('Промт').fill('<Picture 1> speaks with <Audio 1>.')
-    await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
+    await page.getByLabel('Черновик → полный размер').check()
+    const refine = page.getByRole('button', { name: 'Поднять разрешение', exact: true })
+    await expect(refine).toBeDisabled()
+    await page.locator('#pika-draft-video').setInputFiles({ name: 'draft.mp4', mimeType: 'video/mp4', buffer: Buffer.from('fake mp4') })
+    await expect(refine).toBeEnabled()
+    await refine.click()
     await expectRealOutput(page, 'generation')
     expect(requests).toHaveLength(1)
-    expect(requests[0]).toEqual(expect.objectContaining({ mode: 'pika', resolution: 'draft', referenceAudioIds: [expect.any(String) as unknown] }))
+    expect(requests[0]).toEqual(expect.objectContaining({
+        mode: 'pika',
+        resolution: 'standard',
+        draftToFull: true,
+        draftVideoId: expect.any(String) as unknown,
+        referenceVideoId: expect.any(String) as unknown,
+        referenceAudioIds: [expect.any(String) as unknown],
+    }))
+    const request = requests[0] as { draftVideoId: string; referenceVideoId: string }
+    expect(request.draftVideoId).not.toBe(request.referenceVideoId)
 })
 
-test('real mode sends guide frames with their frame numbers on every H3 tab and blocks invalid frames', async ({ page }) => {
+test('real Pika mode accepts more than four guide frames and blocks invalid frames', async ({ page }) => {
     const requests = await mockRealApi(page)
     await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
-    // Guide frames are shared between the H3 tabs (like the reference images).
-    await page.getByRole('tab', { name: 'H3 Turbo' }).click()
+    await page.getByRole('tab', { name: 'Pika H3 Flex' }).click()
     await page.locator('#guide-images').setInputFiles([
         { name: 'first.png', mimeType: 'image/png', buffer: PNG_FIXTURE },
         { name: 'second.png', mimeType: 'image/png', buffer: PNG_FIXTURE },
+        { name: 'third.png', mimeType: 'image/png', buffer: PNG_FIXTURE },
+        { name: 'fourth.png', mimeType: 'image/png', buffer: PNG_FIXTURE },
+        { name: 'fifth.png', mimeType: 'image/png', buffer: PNG_FIXTURE },
     ])
-    await expect(page.getByText('2 / 4', { exact: true })).toBeVisible()
+    await expect(page.getByText('5 / 124', { exact: true })).toBeVisible()
     await page.locator('#guide-frame-2').fill('0')
     await expect(page.getByRole('alert').first()).toContainText('одном кадре')
     await page.getByLabel('Промт', { exact: true }).fill('<Picture 1> stands on a table.')
@@ -259,17 +276,20 @@ test('real mode sends guide frames with their frame numbers on every H3 tab and 
     await expect(run).toBeDisabled()
     await page.locator('#guide-frame-2').fill('60')
     await expect(run).toBeEnabled()
-    for (const [tab, mode] of [['H3 Turbo', 'generation'], ['Pika H3 Flex', 'pika']] as const) {
-        await page.getByRole('tab', { name: tab }).click()
-        await expect(page.getByText('2 / 4', { exact: true })).toBeVisible()
-        await expect(run).toBeEnabled()
-        await run.click()
-        await expectRealOutput(page, 'generation')
-        expect(requests.at(-1)).toEqual(expect.objectContaining({
-            mode,
-            guides: [{ imageId: expect.any(String), frame: 0 }, { imageId: expect.any(String), frame: 60 }],
-        }))
-    }
+    await expect(page.getByText('5 / 124', { exact: true })).toBeVisible()
+    await expect(run).toBeEnabled()
+    await run.click()
+    await expectRealOutput(page, 'generation')
+    expect(requests.at(-1)).toEqual(expect.objectContaining({
+        mode: 'pika',
+        guides: [
+            { imageId: expect.any(String), frame: 0 },
+            { imageId: expect.any(String), frame: 60 },
+            { imageId: expect.any(String), frame: 2 },
+            { imageId: expect.any(String), frame: 3 },
+            { imageId: expect.any(String), frame: 4 },
+        ],
+    }))
 })
 
 test('real mode sends interpolation model and multiplier', async ({ page }) => {

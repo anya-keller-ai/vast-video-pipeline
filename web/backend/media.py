@@ -128,6 +128,36 @@ async def normalize_reference_video(source: Path, target: Path) -> Path:
     return target
 
 
+async def count_video_frames(path: Path) -> int:
+    """Count the video packets, which equals the decoded frame count for H.264."""
+    executable = shutil.which("ffprobe")
+    if executable is None:
+        raise RuntimeError("ffprobe is required to inspect uploaded videos.")
+    process = await asyncio.create_subprocess_exec(
+        executable,
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-count_packets",
+        "-show_entries",
+        "stream=nb_read_packets",
+        "-of",
+        "csv=p=0",
+        str(path),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, stderr = await process.communicate()
+    if process.returncode != 0:
+        message = stderr.decode("utf-8", errors="replace").strip()
+        raise ValueError(message[-1_000:] or "ffprobe could not count video frames.")
+    try:
+        return int(stdout.decode("utf-8").strip().split(",")[0])
+    except ValueError as error:
+        raise ValueError("ffprobe returned an invalid frame count.") from error
+
+
 async def ffmpeg_frame_rate_option(executable: str) -> tuple[str, str]:
     process = await asyncio.create_subprocess_exec(
         executable,

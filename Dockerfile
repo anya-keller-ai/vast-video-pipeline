@@ -12,6 +12,8 @@ ARG FLOW_DENOISE_COMMIT=2748fb42a883dceefb7e667f8521e6a138d6817d
 ARG SEEDVR2_COMMIT=4490bd1f482e026674543386bb2a4d176da245b9
 ARG VIDEO_HELPER_COMMIT=4d907bee61e92c2e65af3bd6383a4e4d356126d1
 ARG FLASHVSR_PLUS_COMMIT=23fef7c3bf91f0b748d2a7a6163963213ed0dce8
+ARG H3_CONTEXT_LOOP_COMMIT=43afeffcc570beb5f7382593e79e4b211c7e02f6
+ARG H3_MULTIREF_COMMIT=361624fb406b63eb6694442eac6c895fc1533a70
 ARG HUGGINGFACE_HUB_VERSION=1.32.0
 ARG PYDANTIC_VERSION=2.12.5
 ARG PYTHON_VERSION=3.12
@@ -68,7 +70,9 @@ RUN set -eux; \
     clone_at https://github.com/AIMZ-GFX/ComfyUI-FlowDenoise.git "$FLOW_DENOISE_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-FlowDenoise; \
     clone_at https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git "$SEEDVR2_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-SeedVR2_VideoUpscaler; \
     clone_at https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite.git "$VIDEO_HELPER_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-VideoHelperSuite; \
-    clone_at https://github.com/kkget/ComfyUI-FlashVSR_Plus.git "$FLASHVSR_PLUS_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-FlashVSR_Plus
+    clone_at https://github.com/kkget/ComfyUI-FlashVSR_Plus.git "$FLASHVSR_PLUS_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-FlashVSR_Plus; \
+    clone_at https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef.git "$H3_MULTIREF_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-H3-Motion-Context-MultiRef; \
+    clone_at https://github.com/ethanfel/ComfyUI-MiniMaxH3-Context-Loop.git "$H3_CONTEXT_LOOP_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-MiniMaxH3-Context-Loop
 
 RUN python -m pip install --no-cache-dir -r /opt/ComfyUI/requirements.txt \
     && python -m pip install --no-cache-dir -r /opt/ComfyUI/custom_nodes/ComfyUI-KJNodes/requirements.txt \

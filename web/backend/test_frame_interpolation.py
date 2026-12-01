@@ -29,9 +29,9 @@ class InterpolationPromptTests(unittest.TestCase):
         self.assertEqual(node["inputs"]["interp_model"], ["1", 0])
         self.assertEqual(node["inputs"]["file"], "clip.mp4")
         self.assertEqual(node["inputs"]["multiplier"], 2)
-        self.assertIn(
-            "job-1/interpolate-rife_4_26-x2", node["inputs"]["filename_prefix"]
-        )
+        filename_prefix = node["inputs"]["filename_prefix"]
+        assert isinstance(filename_prefix, str)
+        self.assertIn("job-1/interpolate-rife_4_26-x2", filename_prefix)
 
     def test_chunk_size_follows_the_resolution_and_multiplier(self) -> None:
         hd = choose_chunk_frames(1920, 1080, 2)

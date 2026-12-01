@@ -79,9 +79,7 @@ export function h3GeneratedDurationSeconds(durationSeconds: number): number | nu
     return frameCount === null ? null : frameCount / framesPerSecond
 }
 
-// Guide (anchor) frames. The limit mirrors web/backend/h3_guides.py.
-export const MAX_GUIDE_FRAMES = 4
-
+// Guide (anchor) frames.
 export interface GuideFrame {
     id: number
     file: File

@@ -293,10 +293,20 @@ async def start_job(request: web.Request) -> web.Response:
         duration_seconds = payload.get("durationSeconds")
         seed = payload.get("seed")
         ref_image_size = payload.get("refImageSize", "match")
+        draft_to_full = payload.get("draftToFull", False)
+        draft_video = payload.get("draftVideoId")
         audio_ids = _optional_id_list(payload, "referenceAudioIds")
         resolution = _resolution(payload)
         if not isinstance(ref_image_size, str):
             raise ValueError("refImageSize must be a string.")
+        if not isinstance(draft_to_full, bool):
+            raise ValueError("draftToFull must be a boolean.")
+        if draft_video is not None and not isinstance(draft_video, str):
+            raise ValueError("draftVideoId must be a string or null.")
+        if draft_to_full and draft_video is None:
+            raise ValueError("draftVideoId is required when draftToFull is enabled.")
+        if not draft_to_full and draft_video is not None:
+            raise ValueError("draftVideoId requires draftToFull.")
         if not isinstance(prompt, str):
             raise ValueError("Prompt must be a string.")
         if not isinstance(images, list) or not all(
@@ -323,6 +333,8 @@ async def start_job(request: web.Request) -> web.Response:
             audio_ids,
             resolution,
             _guides(payload),
+            draft_to_full,
+            draft_video,
         )
     elif mode == "interpolate":
         video = payload.get("videoId")

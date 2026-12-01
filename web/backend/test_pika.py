@@ -3,20 +3,22 @@ from __future__ import annotations
 import unittest
 
 from .pika import (
+    PIKA_DRAFT_TO_FULL_NODE_CLASSES,
     PIKA_MAX_REFERENCE_IMAGES,
+    PIKA_REFINEMENT_KNOTS,
     PIKA_SAMPLER,
     PIKA_SIGMAS,
     build_pika_ref2va_prompt,
+    validate_pika_draft_metadata,
 )
-from .workflows import model_filename
+from .workflows import ComfyPrompt, model_filename
 
 
 class PikaWorkflowTests(unittest.TestCase):
-    def build(self, images: list[str] | None = None) -> dict[str, dict[str, object]]:
-        graph = build_pika_ref2va_prompt(
+    def build(self, images: list[str] | None = None) -> ComfyPrompt:
+        return build_pika_ref2va_prompt(
             "A scene", "job-1", images or ["a.png", "b.png"], None, 5.0, 7
         )
-        return {key: dict(node) for key, node in graph.items()}
 
     def test_uses_pika_lora_six_step_schedule_and_lcm_sampler(self) -> None:
         graph = self.build()
@@ -39,11 +41,11 @@ class PikaWorkflowTests(unittest.TestCase):
 
     def test_accepts_up_to_twelve_references_and_rejects_more_or_none(self) -> None:
         names = [f"{index}.png" for index in range(PIKA_MAX_REFERENCE_IMAGES)]
-        self.build(names)
+        _ = self.build(names)
         with self.assertRaises(ValueError):
-            self.build([*names, "extra.png"])
+            _ = self.build([*names, "extra.png"])
         with self.assertRaises(ValueError):
-            build_pika_ref2va_prompt("p", "j", [], None, 5.0, 1)
+            _ = build_pika_ref2va_prompt("p", "j", [], None, 5.0, 1)
 
     def test_passes_audio_references_to_the_shared_reference_node(self) -> None:
         graph = build_pika_ref2va_prompt(
@@ -70,11 +72,104 @@ class PikaWorkflowTests(unittest.TestCase):
         self.assertEqual(draft["9"], standard["9"])
         self.assertEqual(draft["6"], standard["6"])
 
+    def test_draft_to_full_refines_uploaded_video_and_keeps_its_audio(self) -> None:
+        graph = build_pika_ref2va_prompt(
+            "p",
+            "j",
+            ["a.png"],
+            None,
+            124 / 24,
+            1,
+            draft_to_full=True,
+            draft_video="draft.mp4",
+        )
+        self.assertEqual(graph["60"]["class_type"], "LoadVideo")
+        self.assertEqual(graph["60"]["inputs"]["file"], "draft.mp4")
+        self.assertEqual(graph["61"]["class_type"], "GetVideoComponents")
+        self.assertEqual(graph["62"]["class_type"], "EncodeVideoComponents")
+        self.assertEqual(graph["62"]["inputs"]["keep_proportion"], "stretch")
+        self.assertEqual(graph["63"]["class_type"], "VAEEncodeAudio")
+        self.assertEqual(graph["64"]["class_type"], "WorkbenchH3PackLatents")
+        self.assertEqual(graph["65"]["class_type"], "ImageScale")
+        self.assertEqual(graph["65"]["inputs"]["width"], 1344)
+        self.assertEqual(graph["65"]["inputs"]["height"], 768)
+        self.assertEqual(graph["66"]["class_type"], "WASH3HiresLatent")
+        self.assertEqual(graph["66"]["inputs"]["latent"], ["64", 0])
+        self.assertEqual(graph["69"]["class_type"], "WASPikaH3FlexSampling")
+        self.assertEqual(graph["69"]["inputs"]["knots"], PIKA_REFINEMENT_KNOTS)
+        self.assertEqual(graph["71"]["inputs"]["latent_image"], ["66", 0])
+        self.assertEqual(graph["73"]["inputs"]["audio"], ["62", 1])
+        self.assertEqual(graph["16"]["inputs"]["video"], ["73", 0])
+        self.assertNotIn("12", graph)
+
+    def test_draft_input_is_separate_from_motion_reference(self) -> None:
+        graph = build_pika_ref2va_prompt(
+            "p",
+            "j",
+            ["a.png"],
+            "motion.mp4",
+            124 / 24,
+            1,
+            draft_to_full=True,
+            draft_video="draft.mp4",
+        )
+        self.assertEqual(graph["40"]["inputs"]["file"], "motion.mp4")
+        self.assertEqual(graph["60"]["inputs"]["file"], "draft.mp4")
+
+    def test_draft_guides_use_the_hires_latent(self) -> None:
+        from .h3_guides import GuideFrame
+
+        graph = build_pika_ref2va_prompt(
+            "p",
+            "j",
+            ["a.png"],
+            None,
+            124 / 24,
+            1,
+            guides=[GuideFrame("guide.png", 12)],
+            draft_to_full=True,
+            draft_video="draft.mp4",
+        )
+        self.assertEqual(graph["90"]["inputs"]["latent"], ["66", 0])
+        self.assertEqual(graph["68"]["inputs"]["conditioning"], ["90", 0])
+
+    def test_draft_to_full_requires_an_uploaded_source_video(self) -> None:
+        with self.assertRaisesRegex(ValueError, "готовый draft MP4"):
+            _ = build_pika_ref2va_prompt(
+                "p", "j", ["a.png"], None, 5.0, 1, draft_to_full=True
+            )
+
+    def test_draft_metadata_must_match_h3_timing_and_preserve_audio(self) -> None:
+        validate_pika_draft_metadata("draft.mp4", 24.0, True, 124)
+        invalid_inputs = (
+            ("draft.webm", 24.0, True, 124, "MP4"),
+            ("draft.mp4", 30.0, True, 124, "24 fps"),
+            ("draft.mp4", 24.0, False, 124, "аудиодорожки"),
+            ("draft.mp4", 24.0, True, 125, "сетк"),
+        )
+        for filename, frame_rate, has_audio, frame_count, message in invalid_inputs:
+            with (
+                self.subTest(
+                    filename=filename, frame_rate=frame_rate, frame_count=frame_count
+                ),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                validate_pika_draft_metadata(
+                    filename, frame_rate, has_audio, frame_count
+                )
+
+    def test_draft_to_full_is_absent_by_default(self) -> None:
+        graph = self.build()
+        self.assertFalse(
+            set(PIKA_DRAFT_TO_FULL_NODE_CLASSES)
+            & {node["class_type"] for node in graph.values()}
+        )
+
     def test_rejects_empty_prompt_and_bad_seed(self) -> None:
         with self.assertRaises(ValueError):
-            build_pika_ref2va_prompt(" ", "j", ["a.png"], None, 5.0, 1)
+            _ = build_pika_ref2va_prompt(" ", "j", ["a.png"], None, 5.0, 1)
         with self.assertRaises(ValueError):
-            build_pika_ref2va_prompt("p", "j", ["a.png"], None, 5.0, -1)
+            _ = build_pika_ref2va_prompt("p", "j", ["a.png"], None, 5.0, -1)
 
     def test_accepts_motion_reference_video_with_or_without_images(self) -> None:
         with_video = build_pika_ref2va_prompt("p", "j", ["a.png"], "motion.mp4", 5.0, 1)
@@ -89,6 +184,6 @@ class PikaWorkflowTests(unittest.TestCase):
         self.assertEqual(graph["7"]["inputs"]["ref_image_size"], "max")
         self.assertEqual(self.build()["7"]["inputs"]["ref_image_size"], "match")
         with self.assertRaises(ValueError):
-            build_pika_ref2va_prompt(
+            _ = build_pika_ref2va_prompt(
                 "p", "j", ["a.png"], None, 5.0, 1, ref_image_size="huge"
             )

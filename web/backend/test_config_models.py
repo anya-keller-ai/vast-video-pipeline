@@ -226,6 +226,14 @@ class ModelManifestTests(unittest.TestCase):
             set(pika.asset_ids) - set(bundles_by_id["h3_base"].asset_ids),
             {"pika_h3_flex_ref2va_lora"},
         )
+        self.assertNotIn("h3_fun_inpaint", bundles_by_id)
+        self.assertFalse(
+            any(
+                asset.id
+                in {"h3_diffusion_ref2v_pruned_int8", "h3_fun_controlnet_union"}
+                for asset in registry.assets
+            )
+        )
         self.assertFalse(
             any(asset.id.startswith(("ltx25_", "wan21_")) for asset in registry.assets)
         )

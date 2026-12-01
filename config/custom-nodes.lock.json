@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Custom nodes are installed by the operator; the workbench never installs code. Each node is pinned by commit and checked via /object_info before a job starts.",
+  "note": "Custom nodes are installed by the image build/operator; the workbench never installs code. Workbench required_nodes are checked via /object_info before jobs. Native Context Loop workflows are checked offline against these pins; live ComfyUI validation is deferred until authorized activation.",
   "packs": [
     {
       "id": "kjnodes",
@@ -28,6 +28,63 @@
       "required_by": [
         "flashvsr_plus_turbo",
         "flashvsr_plus_base"
+      ]
+    },
+    {
+      "id": "was_node_suite",
+      "repository": "https://github.com/WASasquatch/was-node-suite-comfyui",
+      "commit": "44aec45c569849f6cb0415e143ecbdc4a19b16ec",
+      "license": "MIT",
+      "provides": [
+        "WASH3HiresLatent",
+        "WASPikaH3FlexSampling"
+      ],
+      "required_by": [
+        "optional:pika_h3_flex_ref2va:draft_to_full"
+      ]
+    },
+    {
+      "id": "context_loop",
+      "repository": "https://github.com/ethanfel/ComfyUI-MiniMaxH3-Context-Loop",
+      "commit": "43afeffcc570beb5f7382593e79e4b211c7e02f6",
+      "license": "GPL-3.0",
+      "provides": [
+        "MiniMaxH3ChainAssemble",
+        "MiniMaxH3ChainCheckpointManager",
+        "MiniMaxH3ChainContext",
+        "MiniMaxH3ChainCurrent",
+        "MiniMaxH3ChainLoopEnd",
+        "MiniMaxH3ChainLoopStart",
+        "MiniMaxH3ChainManifestLoad",
+        "MiniMaxH3ChainPlanModern",
+        "MiniMaxH3ChainPlanStudio",
+        "MiniMaxH3ChainReview",
+        "MiniMaxH3ChainRichScenePromptEditor",
+        "MiniMaxH3ChainSegmentSave",
+        "MiniMaxH3ContexLoopMaskSlice",
+        "MiniMaxH3ContexLoopSourceAVTarget",
+        "MiniMaxH3ContexMaskGridPreview",
+        "MiniMaxH3ContexMaskedTarget",
+        "MiniMaxH3GenerationProfile",
+        "MiniMaxH3ProjectAssetManager"
+      ],
+      "required_by": [
+        "context_loop_workflows"
+      ]
+    },
+    {
+      "id": "h3_motion_context_multiref",
+      "repository": "https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef",
+      "commit": "361624fb406b63eb6694442eac6c895fc1533a70",
+      "license": "GPL-3.0",
+      "provides": [
+        "MiniMaxH3MotionContext",
+        "MiniMaxH3MotionContextLoadLatent",
+        "MiniMaxH3MotionContextSaveLatent",
+        "MiniMaxH3MotionContextTrim"
+      ],
+      "required_by": [
+        "context_loop"
       ]
     }
   ]

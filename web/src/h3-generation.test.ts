@@ -8,15 +8,15 @@ import {
     h3GeneratedDurationSeconds,
     areGuideFramesValid,
     guideFrameError,
-    MAX_GUIDE_FRAMES,
 } from './h3-generation'
 import type { GuideFrame } from './h3-generation'
 
 const guide = (id: number, frame: number): GuideFrame => ({ id, frame, file: new File([''], `guide-${id}.png`, { type: 'image/png' }) })
 
 describe('guide frames', () => {
-    it('allows up to four guides, mirroring the backend limit', () => {
-        expect(MAX_GUIDE_FRAMES).toBe(4)
+    it('accepts many distinct guide frames without a fixed count limit', () => {
+        const guides = Array.from({ length: 124 }, (_, frame) => guide(frame, frame))
+        expect(areGuideFramesValid(guides, 124)).toBe(true)
     })
 
     it('accepts distinct integer frames inside the clip', () => {

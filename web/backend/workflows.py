@@ -5,22 +5,22 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import cast
 
-from .h3_guides import GuideFrame, apply_guides
-from .models import load_model_registry
-
-type JsonValue = (
-    str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
+from .h3_guides import (
+    ComfyPrompt as ComfyPrompt,
 )
-
-
-class WorkflowNode(TypedDict):
-    class_type: str
-    inputs: dict[str, JsonValue]
-
-
-type ComfyPrompt = dict[str, WorkflowNode]
+from .h3_guides import (
+    GuideFrame,
+    apply_guides,
+)
+from .h3_guides import (
+    JsonValue as JsonValue,
+)
+from .h3_guides import (
+    WorkflowNode as WorkflowNode,
+)
+from .models import load_model_registry
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +54,8 @@ H3_DEFAULT_RESOLUTION = "standard"
 H3_RESOLUTIONS = ("standard", "draft")
 H3_MAX_REFERENCE_AUDIOS = 3  # limit of MiniMaxH3ReferenceToVideo ref_audios
 H3_MAX_REFERENCE_SECONDS = 15.0
+# Manifest asset of the H3 transformer used by the H3, Turbo and Pika tabs.
+H3_DIFFUSION_ASSET = "h3_diffusion_ref2v_int8"
 
 
 def model_filename(identifier: str) -> str:
@@ -280,13 +282,14 @@ def build_h3_ref2v_prompt(
     reference_audios: Sequence[str] = (),
     resolution: str = H3_DEFAULT_RESOLUTION,
     guides: Sequence[GuideFrame] = (),
+    diffusion_asset: str = H3_DIFFUSION_ASSET,
 ) -> ComfyPrompt:
     if not prompt.strip():
         raise ValueError("Для генерации нужен непустой промт.")
     if len(reference_audios) > H3_MAX_REFERENCE_AUDIOS:
         raise ValueError(
             f"H3 Ref2V поддерживает не больше {H3_MAX_REFERENCE_AUDIOS} "
-            "аудио-референсов."
+            + "аудио-референсов."
         )
     if len(reference_images) > max_reference_images:
         raise ValueError(
@@ -305,7 +308,7 @@ def build_h3_ref2v_prompt(
         "1": _node(
             "UNETLoaderDisTorch2MultiGPU",
             {
-                "unet_name": model_filename("h3_diffusion_ref2v_int8"),
+                "unet_name": model_filename(diffusion_asset),
                 "weight_dtype": "default",
                 "compute_device": "cuda:0",
                 "virtual_vram_gb": 0.0,

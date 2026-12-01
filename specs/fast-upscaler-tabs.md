@@ -1,6 +1,6 @@
 # Четыре вкладки быстрых апскейлеров
 
-Статус: **одобрено Аней**. Реализованы вкладки FlashVSR+ Turbo/Base, RealESRGAN x2plus и RealESRGAN AnimeVideo-v3 (backend, frontend, тесты, загрузка весов по прямой ссылке). **Исключены по правилу «без коммерческой лицензии не берём»: AnimeJaNai и SPAN 2xLiveActionV1.** Не реализован trtvideo (Docker). Деплой и запуск на GPU не выполнены (инстанс недоступен).
+Статус: **одобрено Аней**. Реализованы вкладки FlashVSR+ Turbo/Base, RealESRGAN x2plus и RealESRGAN AnimeVideo-v3 (backend, frontend, тесты, загрузка весов по прямой ссылке). **Исключены по правилу «без коммерческой лицензии не берём»: AnimeJaNai и SPAN 2xLiveActionV1.** Не реализован trtvideo (Docker). В локальном `Dockerfile`/lock закреплён FlashVSR+ commit `23fef7c3bf91f0b748d2a7a6163963213ed0dce8`. Последняя read-only проверка активного ComfyUI не обнаружила FlashVSR+ nodes; live install/restart и GPU inference не выполнялись.
 
 ## Цель
 

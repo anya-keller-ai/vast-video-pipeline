@@ -71,6 +71,16 @@ describe('real connection boundary', () => {
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
+    it('requires a separate draft MP4 when Pika refinement is enabled', async () => {
+        const fetchMock = vi.fn()
+        vi.stubGlobal('fetch', fetchMock)
+        await expect(runRealJob({
+            mode: 'pika', prompt: 'scene', images: [], video: new File(['motion'], 'motion.mp4'),
+            durationSeconds: 5, resolution: 'standard', seed: 42, refImageSize: 'match', draftToFull: true,
+        }, vi.fn(), new AbortController().signal)).rejects.toThrow('готовый draft MP4')
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
     it('uses checked readiness from a real-mode API without timers or simulated models', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(readySnapshot()))))
         const update = vi.fn()

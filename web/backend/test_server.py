@@ -124,6 +124,8 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     "durationSeconds": 5,
                     "seed": 42,
                     "refImageSize": "max",
+                    "draftToFull": True,
+                    "draftVideoId": "draft",
                 },
             )
         self.assertEqual(response.status, 202)
@@ -137,7 +139,27 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             ["voice"],
             "draft",
             [],
+            True,
+            "draft",
         )
+
+    async def test_pika_requires_a_draft_video_only_when_refinement_is_enabled(
+        self,
+    ) -> None:
+        body: dict[str, object] = {
+            "mode": "pika",
+            "prompt": "scene",
+            "referenceImageIds": ["one"],
+            "durationSeconds": 5,
+            "seed": 1,
+            "draftToFull": True,
+        }
+        missing = await self.client.post("/api/jobs", json=body)
+        self.assertEqual(missing.status, 400)
+        mismatched = await self.client.post(
+            "/api/jobs", json={**body, "draftToFull": False, "draftVideoId": "draft"}
+        )
+        self.assertEqual(mismatched.status, 400)
 
     async def test_guides_reach_the_manager_and_are_validated(self) -> None:
         manager = self.client.app[JOBS_KEY]
@@ -153,8 +175,10 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(manager, "start_generation", start):
             response = await self.client.post("/api/jobs", json=body)
             self.assertEqual(response.status, 202)
+            await_args = start.await_args
+            assert await_args is not None
             self.assertEqual(
-                start.await_args.args[-1],
+                await_args.args[-1],
                 [GuideRequest("a", 0), GuideRequest("b", 60)],
             )
             for bad in (
@@ -171,6 +195,12 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertEqual(rejected.status, 400)
         self.assertEqual(start.await_count, 1)
+
+    async def test_removed_inpaint_mode_is_rejected(self) -> None:
+        response = await self.client.post("/api/jobs", json={"mode": "inpaint"})
+        self.assertEqual(response.status, 400)
+        payload = cast(object, await response.json())
+        self.assertEqual(payload, {"error": "Unknown job mode."})
 
     async def test_cancel_endpoint_calls_manager(self) -> None:
         manager = self.client.app[JOBS_KEY]

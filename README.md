@@ -12,14 +12,11 @@ MiniMax H3 Ref2V / Ref2V Turbo
 
 ## Состояние
 
-Локальные текстовые файлы подготовлены. Пустые приватные репозитории уже созданы:
-
-- GitHub: `anya-keller/vast-video-pipeline`;
-- Docker Hub: `anyakeller/vast-video-pipeline`.
+Исходный код проекта хранится в [публичном GitHub-репозитории](https://github.com/anya-keller-ai/vast-video-pipeline). Docker Hub repository: `anyakeller/vast-video-pipeline`.
 
 Образ ещё не собран и не опубликован. Его GPU-проверка остаётся отдельной задачей. Docker на Mac не нужен и не устанавливается.
 
-Мастерская `web/` предоставляет независимые вкладки MiniMax H3, MiniMax H3 Turbo, Pika H3 Flex (Ref2VA) и SeedVR2; поддерживает локальный mock и реальный `REAL_CONNECTION`. Реальный unpruned H3 Ref2V GPU smoke, SeedVR2 ×2/×4 и playback/Range/download/media проверки выполнены на Vast; исторический smoke на pruned checkpoint не засчитывался. В генерации разрешение фиксировано 1344×768, желаемая длительность — 5–15 секунд с дробной частью; H3 округляет вверх по native frame-grid `17*k+5` при 24 fps без обрезки кадров. Turbo LoRA вынесена в отдельную вкладку «MiniMax H3 Turbo» (4 шага); вкладка «MiniMax H3» использует 20 шагов без LoRA. UI выбора разрешения и 2K/API пути нет. Полная спецификация — [specs/h3-generation-controls.md](specs/h3-generation-controls.md); подключение и деплой — [web/README.md](web/README.md) и [specs/real-vast-workbench-connection.md](specs/real-vast-workbench-connection.md). Новая ветка no-LoRA/20 шагов пока ждёт отдельного GPU smoke; последний локальный regression прошёл, но этот локальный release не развёрнут, поскольку SSH к существующему инстансу отказал.
+Мастерская `web/` предоставляет семь вкладок: Pika H3 Flex, SeedVR2, FlashVSR+ Turbo/Base, RealESRGAN x2plus/AnimeVideo-v3 и Повышение FPS. Вкладки MiniMax H3, MiniMax H3 Turbo и Fun ControlNet удалены; H3 generation API и model bundles сохранены для совместимости. Полный многосценовый Context Loop и masked workflows доступны как отдельные нативные ComfyUI workflows в `workflows/context-loop/` (GPL-3.0; upstream pins указаны в lock и attribution). Реальный unpruned H3 Ref2V GPU smoke, SeedVR2 ×2/×4 и playback/Range/download/media проверки — исторические проверки предыдущей конфигурации, не доказательство Context Loop или Pika. Текущий manifest помечает Pika `execution_enabled: true`; это конфигурация запуска, не оценка качества. Никакого GPU smoke для этой реализации не выполняется. Полная спецификация — [specs/context-loop-native-comfyui.md](specs/context-loop-native-comfyui.md); подключение и деплой — [web/README.md](web/README.md) и [specs/real-vast-workbench-connection.md](specs/real-vast-workbench-connection.md). Текущий живой backend/ComfyUI не обновляется этой локальной работой.
 
 ## Сборка окружения
 
@@ -65,10 +62,17 @@ hf auth login
 
 Передача всегда относится только к явно выбранному bundle. Доступные ID: `h3_base`, `h3_turbo`, `pika_h3_flex_ref2va`, `seedvr2_upscale`. UI не начинает скачивания при открытии или переключении вкладок. Скрипт закрепляет repository revisions, принимает только lock-listed paths, проверяет disk space, размер и SHA-256; invalid files/symlinks не перезаписываются автоматически. Cancel сохраняет partial data; удаление доступно отдельно и только вручную. Hugging Face Hub 1.32 пишет новую передачу в уникальный `.incomplete`, поэтому возобновление после cancel не гарантируется.
 
-Объём диска и свободное место показываются для выбранного bundle, а полный lock находится в `config/models.lock.json`. Нужен дополнительный запас под кэш, входы, промежуточные PNG/FFV1 и результаты. Подготовка модели сама по себе не означает, что соответствующий workflow runtime уже поддержан: генерация Pika gated в интерфейсе до подтверждающего GPU smoke.
+Объём диска и свободное место показываются для выбранного bundle, а полный lock находится в `config/models.lock.json`. Нужен дополнительный запас под кэш, входы, промежуточные PNG/FFV1 и результаты. Текущий manifest помечает Pika `execution_enabled: true`; доступность кнопки не подтверждает качество и не заменяет GPU smoke-test.
+
+## Context Loop в ComfyUI
+
+Полный upstream Context Loop запускается через нативный ComfyUI UI, а не через web-workbench. Он добавляет многосценовые Plan/Review, retries, checkpoints, resume и Assemble; официальные masked-edit примеры находятся в [`workflows/context-loop/`](workflows/context-loop/). Используются pinned GPL-3.0 packs из `config/custom-nodes.lock.json`; соответствующий license и SHA-256 workflow файлов указаны в [`UPSTREAM.md`](workflows/context-loop/UPSTREAM.md). Открой JSON в ComfyUI и выбери свои source video, mask и optional reference image. Для моделей используй существующие H3 base assets. Pika H3 Flex остаётся отдельной вкладкой; совместимость его LCM sampler с Context Loop не подтверждена.
+
+Новые узлы входят только в будущий Docker image. Живой ComfyUI не обновлялся и не перезапускался; image deploy и активация требуют отдельного согласования Ани, повторной проверки очереди и безопасного restart. GPU inference и скачивание моделей в этой задаче не выполняются.
 
 ## Workflow
 
+- `workflows/context-loop/Masked Video Inpaint - MiniMax H3 0.6.json` и `workflows/context-loop/Ref2V Masked Video Inpaint - MiniMax H3 0.6.json` — официальные masked Context Loop workflows, неизменённые upstream; см. attribution и GPL-3.0 license.
 - `workflows/01-text-to-video-24gb.json` — H3 Ref2V unpruned INT8, Ref2V 4-step Turbo LoRA, sampler `res_multistep` и DisTorch CPU-offload.
 - `workflows/02-text-to-video-1344-q4-tiled.json` — staged Ref2V unpruned INT8 4-step sampling на 1344x768 с сохранением video/audio latent.
 - `workflows/02-text-to-video-1344-q4-8step-staged.json` — тот же Ref2V unpruned 4-step набор весов; имя файла историческое. Q4/v4 LoRA/8-step больше не используются этими графами.
