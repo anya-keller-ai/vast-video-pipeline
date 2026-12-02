@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import cast
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -15,15 +16,53 @@ from .jobs import (
     JobNotReadyError,
     JobRequestError,
     WorkbenchJob,
+    extract_context_loop_video_result,
     extract_execution_error,
     extract_video_result,
 )
+from .media import VideoMetadata
 from .readiness import ReadinessManager
 from .uploads import UploadedFile, UploadStore
 from .workflows import ComfyPrompt
 
 
 class JobResultTests(unittest.TestCase):
+    def test_context_loop_result_is_confined_to_comfy_output_root(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            output_root = base / "output"
+            output_root.mkdir()
+            output_file = output_root / "context-loop" / "final.mp4"
+            output_file.parent.mkdir()
+            output_file.write_bytes(b"video")
+            outside_file = base / "outside.mp4"
+            outside_file.write_bytes(b"outside")
+
+            history = {
+                "prompt": {
+                    "outputs": {
+                        "20": {"video_path": str(output_file)},
+                    }
+                }
+            }
+            result = extract_context_loop_video_result(
+                history, "prompt", "20", output_root
+            )
+            self.assertEqual(
+                result, ComfyVideoResult("final.mp4", "context-loop", "output")
+            )
+
+            escaped = {
+                "prompt": {
+                    "outputs": {
+                        "20": {"video_path": str(outside_file)},
+                    }
+                }
+            }
+            self.assertIsNone(
+                extract_context_loop_video_result(escaped, "prompt", "20", output_root)
+            )
+
     def test_reads_history_error_for_expected_prompt(self) -> None:
         history = {
             "prompt": {
@@ -368,3 +407,121 @@ class NodePreflightTests(unittest.IsolatedAsyncioTestCase):
         await manager._require_nodes("pika_h3_flex_ref2va")  # pyright: ignore[reportPrivateUsage]
         empty = await self.make_manager((), frozenset())
         await empty._require_nodes("h3_base")  # pyright: ignore[reportPrivateUsage]
+
+
+class ContextLoopJobTests(unittest.IsolatedAsyncioTestCase):
+    async def make_manager(self) -> tuple[JobManager, ComfyUIClient]:
+        with (
+            patch("web.backend.config._load_environment", return_value={}),
+            patch(
+                "web.backend.config._manifest_model_root",
+                return_value=Path("/virtual/models"),
+            ),
+        ):
+            settings = Settings.from_environment(environ={"REAL_CONNECTION": "true"})
+        comfy = Mock(spec=ComfyUIClient)
+        manager = JobManager(
+            settings,
+            cast(ReadinessManager, Mock(ready=True)),
+            cast(UploadStore, Mock(spec=UploadStore)),
+            cast(ComfyUIClient, comfy),
+        )
+        return manager, cast(ComfyUIClient, comfy)
+
+    async def test_readiness_blocks_when_gpu_queue_is_not_empty(self) -> None:
+        manager, comfy = await self.make_manager()
+        comfy.queue = AsyncMock(
+            return_value={"queue_running": [[1, "other", {}]], "queue_pending": []}
+        )
+        with patch.object(
+            manager,
+            "_context_loop_preflight",
+            AsyncMock(return_value=({}, (), (), None)),
+        ):
+            readiness = await manager.context_loop_readiness("masked_video_inpaint")
+        self.assertFalse(readiness["ready"])
+        self.assertIn("GPU занят", cast(str, readiness["message"]))
+
+    async def test_start_rejects_mismatched_mask_frame_count_before_submit(
+        self,
+    ) -> None:
+        manager, _ = await self.make_manager()
+        source = UploadedFile("source", "source.mp4", Path("/source.mp4"), "video")
+        mask = UploadedFile("mask", "mask.mp4", Path("/mask.mp4"), "video")
+        source_metadata = VideoMetadata(13.0, 1920, 1080, 24.0, True)
+        mask_metadata = VideoMetadata(13.0, 1920, 1080, 24.0, True)
+        submit = AsyncMock(return_value={"id": "job", "status": "queued"})
+        with (
+            patch.object(
+                manager,
+                "_context_loop_preflight",
+                AsyncMock(return_value=({}, (), (), None)),
+            ),
+            patch.object(manager, "_require_gpu_idle", AsyncMock()),
+            patch.object(
+                manager,
+                "_get_uploaded_file",
+                Mock(side_effect={"source": source, "mask": mask}.get),
+            ),
+            patch(
+                "web.backend.jobs.probe_video",
+                AsyncMock(side_effect=[source_metadata, mask_metadata]),
+            ),
+            patch(
+                "web.backend.jobs.count_video_frames",
+                AsyncMock(side_effect=[311, 310]),
+            ),
+            patch.object(manager, "_submit", submit),
+            self.assertRaisesRegex(JobRequestError, "Число кадров"),
+        ):
+            await manager.start_context_loop(
+                "masked_video_inpaint", "source", "mask", "Prompt", None
+            )
+        submit.assert_not_awaited()
+
+    async def test_start_submits_one_pinned_job_after_video_validation(self) -> None:
+        manager, _ = await self.make_manager()
+        source = UploadedFile("source", "source.mp4", Path("/source.mp4"), "video")
+        mask = UploadedFile("mask", "mask.mp4", Path("/mask.mp4"), "video")
+        metadata = VideoMetadata(13.0, 1920, 1080, 24.0, True)
+        prompt: ComfyPrompt = {
+            "20": {"class_type": "MiniMaxH3ChainAssemble", "inputs": {}}
+        }
+        submit = AsyncMock(return_value={"id": "job", "status": "queued"})
+        with (
+            patch.object(
+                manager,
+                "_context_loop_preflight",
+                AsyncMock(return_value=({}, (), (), None)),
+            ),
+            patch.object(manager, "_require_gpu_idle", AsyncMock()),
+            patch.object(
+                manager,
+                "_get_uploaded_file",
+                Mock(side_effect={"source": source, "mask": mask}.get),
+            ),
+            patch(
+                "web.backend.jobs.probe_video",
+                AsyncMock(side_effect=[metadata, metadata]),
+            ),
+            patch("web.backend.jobs.count_video_frames", AsyncMock(return_value=311)),
+            patch(
+                "web.backend.jobs.build_context_loop_prompt", return_value=prompt
+            ) as build,
+            patch.object(manager, "_submit", submit),
+        ):
+            result = await manager.start_context_loop(
+                "masked_video_inpaint", "source", "mask", "Prompt", None
+            )
+        self.assertEqual(result["status"], "queued")
+        submit.assert_awaited_once()
+        submit_call = submit.await_args
+        assert submit_call is not None
+        arguments = cast(tuple[object, ...], submit_call.args)
+        self.assertEqual(arguments[1], "context_loop")
+        self.assertEqual(arguments[2], prompt)
+        self.assertEqual(arguments[3], {"source", "mask"})
+        self.assertEqual(arguments[5], "h3_base")
+        build_call = build.call_args
+        assert build_call is not None
+        self.assertEqual(build_call.args[5:7], (24.0, 311))

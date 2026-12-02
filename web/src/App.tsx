@@ -45,6 +45,8 @@ import {
 import type { GuideFrame, H3DurationOption, H3Resolution } from './h3-generation'
 import { createDemoWebM } from './mock-video'
 import type { DemoVideoOptions } from './mock-video'
+import { ContextLoopWorkbench } from './ContextLoopWorkbench'
+import { OpenH3Workbench } from './OpenH3Workbench'
 import { cancelRealJob, getRuntimeConfig, runRealJob } from './real-connection'
 import type { FlashVsrVariant, InterpolationModel, RealJobOptions, UpscaleModelKey, RealJobProgress, SeedVrModel } from './real-connection'
 
@@ -84,7 +86,7 @@ const statusStyles = tv({
     },
 })
 
-type ModelFamily = 'pika' | 'seedvr2' | 'flashvsr-turbo' | 'flashvsr-base' | 'realesrgan-x2plus' | 'realesrgan-animevideo' | 'interpolation'
+type ModelFamily = 'pika' | 'seedvr2' | 'flashvsr-turbo' | 'flashvsr-base' | 'realesrgan-x2plus' | 'realesrgan-animevideo' | 'interpolation' | 'context-loop' | 'open-h3'
 type GenerationVariant = 'pika'
 
 type WorkspaceTab = 'generation' | 'upscale'
@@ -163,6 +165,8 @@ const FAMILY_HEADINGS: Record<ModelFamily, string> = {
     'realesrgan-x2plus': 'RealESRGAN x2plus',
     'realesrgan-animevideo': 'RealESRGAN AnimeVideo-v3',
     interpolation: 'Повышение FPS',
+    'context-loop': 'Context Loop',
+    'open-h3': 'H3 Regenerate',
 }
 
 const FAMILY_NOTES: Record<ModelFamily, string> = {
@@ -173,6 +177,8 @@ const FAMILY_NOTES: Record<ModelFamily, string> = {
     'realesrgan-x2plus': 'RealESRGAN x2plus · фиксированный ×2 · общий случай · preserve source FPS/audio',
     'realesrgan-animevideo': 'RealESRGAN AnimeVideo-v3 · фиксированный ×4 · аниме · preserve source FPS/audio',
     interpolation: 'FILM / RIFE · ×2 / ×3 кадров · та же длительность · звук сохраняется',
+    'context-loop': 'Masked Video Inpaint · синхронный mask-video · pinned H3 workflow',
+    'open-h3': 'Четыре локальных маршрута H3 · отдельные импортируемые ComfyUI workflows',
 }
 
 const GENERATION_MODE_TITLES: Record<GenerationVariant, string> = {
@@ -203,6 +209,8 @@ const MODEL_FAMILY_TABS: readonly { id: ModelFamily; label: string }[] = [
     { id: 'realesrgan-x2plus', label: 'RealESRGAN x2plus' },
     { id: 'realesrgan-animevideo', label: 'RealESRGAN AnimeVideo-v3' },
     { id: 'interpolation', label: 'Повышение FPS' },
+    { id: 'context-loop', label: 'Context Loop' },
+    { id: 'open-h3', label: 'H3 Regenerate' },
 ]
 
 function createIdleJob(): JobState {
@@ -427,6 +435,9 @@ function App() {
     }
 
     const selectedBundleId = () => {
+        if (activeFamily() === 'context-loop' || activeFamily() === 'open-h3') {
+            return 'h3_base'
+        }
         if (activeFamily() === 'pika') {
             return 'pika_h3_flex_ref2va'
         }
@@ -763,7 +774,7 @@ function App() {
                         <div>
                             <p class="section-kicker">Рабочая область</p>
                             <h1>Мастерская моделей</h1>
-                            <p>Каждая вкладка использует свой lock-listed комплект. Переключение вкладок ничего не загружает.</p>
+                            <p>Каждая модель использует проверенный комплект; Context Loop проверяет pinned-узлы и точные H3-модели. Переключение ничего не загружает.</p>
                         </div>
                         <button class={buttonStyles({ tone: 'quiet', size: 'small' })} type="button" onClick={loadWorkbench}>
                             Обновить статус
@@ -780,7 +791,7 @@ function App() {
                                     role="tab"
                                     id={`family-tab-${tab.id}`}
                                     aria-selected={activeFamily() === tab.id}
-                                    aria-controls="model-family-panel"
+                                    aria-controls={tab.id === 'context-loop' ? 'context-loop-panel' : tab.id === 'open-h3' ? 'open-h3-panel' : 'model-family-panel'}
                                     tabIndex={activeFamily() === tab.id ? 0 : -1}
                                     onClick={() => {
                                         setActiveFamily(tab.id)
@@ -793,7 +804,7 @@ function App() {
                         </For>
                     </div>
 
-                    <section id="model-family-panel" class="model-family-panel" role="tabpanel" aria-labelledby={`family-tab-${activeFamily()}`}>
+                    <section id="model-family-panel" class="model-family-panel" role="tabpanel" aria-labelledby={`family-tab-${activeFamily()}`} hidden={activeFamily() === 'context-loop' || activeFamily() === 'open-h3'}>
                         <Show when={bundleStatusLoading()}>
                             <p class="bundle-status-note" role="status">Читаю только состояние manifest; скачивание не запускается.</p>
                         </Show>
@@ -945,6 +956,14 @@ function App() {
                             </Show>
                         </Show>
                     </section>
+                    <ContextLoopWorkbench
+                        active={activeFamily() === 'context-loop'}
+                        realConnection={realConnection() === true}
+                    />
+                    <OpenH3Workbench
+                        active={activeFamily() === 'open-h3'}
+                        realConnection={realConnection() === true}
+                    />
                 </section>
             </main>
 

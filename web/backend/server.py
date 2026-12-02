@@ -10,9 +10,11 @@ from aiohttp import web
 
 from .comfy import ComfyUIClient, ComfyUIError, as_string_mapping
 from .config import Settings
+from .context_loop import WORKFLOW_FILES, ContextLoopWorkflow
 from .h3_guides import GuideRequest
 from .jobs import JobManager, JobNotReadyError, JobRequestError
 from .model_bundles import ModelBundleError, ModelBundleManager
+from .open_h3 import open_h3_workflow_path
 from .readiness import ReadinessManager
 from .uploads import UPLOAD_CHUNK_BYTES, InsufficientStorageError, UploadStore
 from .workflows import (
@@ -72,6 +74,9 @@ def create_app(settings: Settings) -> web.Application:
     _ = app.router.add_post("/api/readiness/start", start_readiness)
     _ = app.router.add_post("/api/readiness/cancel", cancel_readiness)
     _ = app.router.add_get("/api/model-bundles", get_model_bundles)
+    _ = app.router.add_get("/api/context-loop/readiness", get_context_loop_readiness)
+    _ = app.router.add_get("/api/open-h3/readiness", get_open_h3_readiness)
+    _ = app.router.add_get("/api/open-h3/workflows/{route}", download_open_h3_workflow)
     _ = app.router.add_post(
         "/api/model-bundles/{bundle_id}/download", download_model_bundle
     )
@@ -144,6 +149,31 @@ async def cancel_readiness(request: web.Request) -> web.Response:
 
 async def get_model_bundles(request: web.Request) -> web.Response:
     return web.json_response(await request.app[MODEL_BUNDLES_KEY].snapshot())
+
+
+async def get_context_loop_readiness(request: web.Request) -> web.Response:
+    require_real(request)
+    workflow_value = request.query.get("workflow")
+    if workflow_value not in WORKFLOW_FILES:
+        raise ValueError("Укажите допустимый Context Loop workflow.")
+    workflow = cast(ContextLoopWorkflow, workflow_value)
+    return web.json_response(
+        await request.app[JOBS_KEY].context_loop_readiness(workflow)
+    )
+
+
+async def get_open_h3_readiness(request: web.Request) -> web.Response:
+    require_real(request)
+    route = request.query.get("route", "")
+    return web.json_response(await request.app[JOBS_KEY].open_h3_readiness(route))
+
+
+async def download_open_h3_workflow(request: web.Request) -> web.FileResponse:
+    path = open_h3_workflow_path(request.match_info["route"])
+    return web.FileResponse(
+        path,
+        headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
+    )
 
 
 async def download_model_bundle(request: web.Request) -> web.Response:
@@ -245,7 +275,45 @@ async def start_job(request: web.Request) -> web.Response:
         raise ValueError("Job body must be a JSON object.")
     manager = request.app[JOBS_KEY]
     mode = payload.get("mode")
-    if mode == "generation":
+    if mode == "context_loop":
+        workflow_value = payload.get("workflow")
+        source_video_id = payload.get("sourceVideoId")
+        mask_video_id = payload.get("maskVideoId")
+        prompt = payload.get("prompt")
+        reference_image_id = payload.get("referenceImageId")
+        if workflow_value not in WORKFLOW_FILES:
+            raise ValueError("Укажите допустимый Context Loop workflow.")
+        if not isinstance(source_video_id, str) or not isinstance(mask_video_id, str):
+            raise ValueError("Context Loop требует sourceVideoId и maskVideoId.")
+        if not isinstance(prompt, str):
+            raise ValueError("Context Loop prompt должен быть строкой.")
+        if reference_image_id is not None and not isinstance(reference_image_id, str):
+            raise ValueError("referenceImageId должен быть строкой или null.")
+        result = await manager.start_context_loop(
+            cast(ContextLoopWorkflow, workflow_value),
+            source_video_id,
+            mask_video_id,
+            prompt,
+            reference_image_id,
+        )
+    elif mode == "open_h3":
+        route = payload.get("route")
+        source_video_id = payload.get("sourceVideoId")
+        prompt = payload.get("prompt", "")
+        license_acknowledged = payload.get("licenseAcknowledged")
+        if not isinstance(route, str) or not isinstance(source_video_id, str):
+            raise ValueError("H3 job требует route и sourceVideoId.")
+        if not isinstance(prompt, str):
+            raise ValueError("H3 prompt должен быть строкой.")
+        if not isinstance(license_acknowledged, bool):
+            raise ValueError("licenseAcknowledged должен быть boolean.")
+        result = await manager.start_open_h3(
+            route,
+            source_video_id,
+            prompt,
+            license_acknowledged,
+        )
+    elif mode == "generation":
         prompt = payload.get("prompt")
         images = payload.get("referenceImageIds", [])
         video = payload.get("referenceVideoId")

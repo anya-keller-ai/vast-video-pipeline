@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createInitialReadiness, getDownloadedBytes } from './model-readiness'
-import { getRuntimeConfig, parseJob, parseReadiness, runRealJob, runRealReadiness } from './real-connection'
+import {
+    getRuntimeConfig,
+    parseContextLoopReadiness,
+    parseOpenH3Readiness,
+    parseJob,
+    parseReadiness,
+    runRealContextLoop,
+    runRealJob,
+    runRealOpenH3,
+    runRealReadiness,
+} from './real-connection'
 
 function readySnapshot() {
     const snapshot = createInitialReadiness()
@@ -13,6 +23,94 @@ function readySnapshot() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('real connection boundary', () => {
+    it('validates H3 Regenerate readiness including licenses and schema', () => {
+        expect(parseOpenH3Readiness({
+            ready: false,
+            message: 'License review required',
+            missingNodes: [],
+            missingModels: [],
+            schemaIssues: ['SaveVideo schema differs'],
+            licenseIssues: ['Territory not verified'],
+        })).toEqual({
+            ready: false,
+            message: 'License review required',
+            missingNodes: [],
+            missingModels: [],
+            schemaIssues: ['SaveVideo schema differs'],
+            licenseIssues: ['Territory not verified'],
+        })
+        expect(() => parseOpenH3Readiness({ ready: true, message: 'ok' }))
+            .toThrow('готовность H3 Regenerate')
+    })
+
+    it('checks H3 Regenerate readiness before uploading the input video', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+            ready: false,
+            message: 'Лицензии или территория не подтверждены',
+            missingNodes: [],
+            missingModels: [],
+            schemaIssues: [],
+            licenseIssues: ['Review required'],
+        })))
+        vi.stubGlobal('fetch', fetchMock)
+        await expect(runRealOpenH3({
+            route: 'open_h3_ic_2k',
+            sourceVideo: new File(['draft'], 'draft.mp4', { type: 'video/mp4' }),
+            prompt: 'Manual prompt',
+            licenseAcknowledged: true,
+        }, vi.fn(), new AbortController().signal))
+            .rejects.toThrow('Лицензии или территория')
+        expect(fetchMock).toHaveBeenCalledOnce()
+        expect(fetchMock.mock.calls[0]?.[0])
+            .toBe('/api/open-h3/readiness?route=open_h3_ic_2k')
+    })
+
+    it('requires explicit H3 license acknowledgement before API calls', async () => {
+        const fetchMock = vi.fn()
+        vi.stubGlobal('fetch', fetchMock)
+        await expect(runRealOpenH3({
+            route: 'nvidia_regenerate_2k',
+            sourceVideo: new File(['draft'], 'draft.mp4', { type: 'video/mp4' }),
+            prompt: 'Manual prompt',
+            licenseAcknowledged: false,
+        }, vi.fn(), new AbortController().signal)).rejects.toThrow('лицензии')
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('validates Context Loop capability snapshots', () => {
+        expect(parseContextLoopReadiness({
+            ready: false,
+            message: 'Missing pinned model',
+            missingNodes: [],
+            missingModels: ['h3-pruned.safetensors'],
+        })).toEqual({
+            ready: false,
+            message: 'Missing pinned model',
+            missingNodes: [],
+            missingModels: ['h3-pruned.safetensors'],
+        })
+        expect(() => parseContextLoopReadiness({ ready: true, message: 'ok' })).toThrow('готовность Context Loop')
+    })
+
+    it('checks Context Loop readiness before uploading any media', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+            ready: false,
+            message: 'GPU занят внешней задачей',
+            missingNodes: [],
+            missingModels: [],
+        })))
+        vi.stubGlobal('fetch', fetchMock)
+        await expect(runRealContextLoop({
+            workflow: 'masked_video_inpaint',
+            sourceVideo: new File(['source'], 'source.mp4', { type: 'video/mp4' }),
+            maskVideo: new File(['mask'], 'mask.mp4', { type: 'video/mp4' }),
+            referenceImage: null,
+            prompt: 'Remove the object',
+        }, vi.fn(), new AbortController().signal)).rejects.toThrow('GPU занят')
+        expect(fetchMock).toHaveBeenCalledOnce()
+        expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/context-loop/readiness?workflow=masked_video_inpaint')
+    })
+
     it('accepts checked readiness and exact server byte counts', () => {
         const snapshot = parseReadiness(readySnapshot())
         expect(snapshot.phase).toBe('ready')

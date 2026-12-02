@@ -1,6 +1,6 @@
 # Видеомастерская
 
-SolidJS + Tailwind CSS v4 + `tailwind-variants`. Семь вкладок: Pika H3 Flex (Ref2VA), SeedVR2, FlashVSR+ Turbo/Base, RealESRGAN x2plus/AnimeVideo-v3 и Повышение FPS. Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены; совместимые H3 API и model bundles сохранены. Отдельно доступны локальный mock и реальные поддержанные jobs.
+SolidJS + Tailwind CSS v4 + `tailwind-variants`. Девять вкладок: Pika H3 Flex (Ref2VA), SeedVR2, FlashVSR+ Turbo/Base, RealESRGAN x2plus/AnimeVideo-v3, Повышение FPS, Context Loop и H3 Regenerate. Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены; совместимые H3 API и model bundles сохранены. Отдельно доступны локальный mock и реальные поддержанные jobs.
 
 ## Локальный mock
 
@@ -84,6 +84,25 @@ python3 -m scripts.deploy_workbench --rollback
 
 После rollback перезапустите тот же отслеживаемый backend job и повторите health-check. Если queue занята/недоступна, ничего не перезапускайте и не откатывайте — дождитесь пустой очереди и повторной проверки. ZIP-процесс совместим с предыдущим `manifest.sha256`; ни он, ни CLI не удаляют старые releases или пользовательские данные. `shared/workbench.env` и модели остаются вне release. Автоматический restart и health-check намеренно не встроены в скрипт: текущий backend живёт в отслеживаемом SSH-reconnect job.
 
+## H3 Regenerate
+
+Вкладка содержит четыре локальных ComfyUI workflow: NVIDIA Regenerate 768p→2K (`workflows/nvidia-h3/regenerate-2k.json`), Open-H3 IC 768p→2K и 768p→4K (`workflows/open-h3/`), latent upscale 2K→4K. Выбранный JSON можно скачать из вкладки и импортировать в ComfyUI. Код Open-H3 IC закреплён на commit `a85bd9664a752637c5ec88bf4b1930b4688fc251` (Apache-2.0), код latent upscaler на `f34cadb19f10fee7e36091b690cac39b4eb40573` (MIT). Эти лицензии не покрывают веса автоматически.
+
+Первые три маршрута принимают MP4 1344×768 с 24 FPS и аудиодорожкой. Open-H3 IC требует `5 + 17×k` кадров (124–362); NVIDIA Regenerate принимает 120–360 кадров. Latent upscale принимает MP4 2560×1440, 24 FPS, 120–360 кадров и аудиодорожку. IC и latent маршруты используют tiled VAE decode. H3 маршрутам нужен ручной prompt, latent upscale prompt не использует.
+
+Backend направляет workflow только в loopback ComfyUI. Readiness сверяет node classes, точные model choices, DynamicCombo V3 fields, license gaps и известную очередь. Workflow JSON доступен в mock-режиме; mock не проверяет ComfyUI и не запускает inference. Мастерская не скачивает и не устанавливает узлы, модели или зависимости.
+
+Не подтверждены применимость MiniMax H3 Community License в территории пользователя, самостоятельные условия LMS Sharp/IC LoRA и checkpoint LBH latent upscaler. Поэтому readiness пока блокирует все четыре маршрута, даже после пользовательского подтверждения в форме. Установленный ComfyUI `/object_info`, импорт workflow и GPU качество не проверялись.
+
+## Context Loop — masked video inpaint
+
+- Отдельная вкладка запускает один ComfyUI job на базе pinned upstream workflow `Masked Video Inpaint` или `Ref2V Masked Video Inpaint`. Plan/Review/Checkpoint/Resume/Assemble остаются функциями upstream Context Loop nodes; веб-интерфейс не реализует отдельный планировщик.
+- Входы: исходное видео, синхронный mask-video и промт; режим Ref2V дополнительно требует изображение. Белое в маске означает генерацию/замену, чёрное — сохранение исходника. Веб-мастерская не рисует и не перекрашивает маску.
+- До отправки ComfyUI prompt backend проверяет одинаковые размеры, FPS и число кадров source/mask, наличие audio track в source, H3 grid после приведения к 24 FPS (`17k+5`) и ограничения окон (175–362 кадров, overlap 39). Черно-белую семантику маски пользователь обеспечивает сам.
+- `GET /api/context-loop/readiness?workflow=masked_video_inpaint` показывает readiness; `POST /api/jobs` принимает `mode=context_loop`, `workflow`, `sourceVideoId`, `maskVideoId`, `referenceImageId` (nullable) и `prompt`. Проверяются точные node classes и filenames из `/object_info`; busy/unknown очередь блокирует job. Автоматического скачивания и подмены моделей нет.
+- `Masked Video Inpaint` требует `minimax_h3_fl2va_pruned_int8_convrot.safetensors`; `Ref2V Masked Video Inpaint` требует `minimax_h3_ref2va_pruned_int8_convrot.safetensors`. Оба также требуют `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`, `minimax_h3_video_vae_fp16.safetensors` и `minimax_h3_audio_vae_fp32.safetensors`. `h3_base` не считается заменой.
+- Используются неизменённые pinned GPL-3.0 workflow/nodes с attribution в [`workflows/context-loop/UPSTREAM.md`](../workflows/context-loop/UPSTREAM.md). Пока нет GPU smoke-test: локальные unit и mocked E2E не подтверждают качество или реальную работу моделей.
+
 ## Статус workflow
 
 - H3 Ref2V и SeedVR2 Sharp 7B остаются backend API workflows; вкладок H3 Base/Turbo нет.
@@ -150,13 +169,13 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 - Граф строит цепочку из одного `MiniMaxH3AddGuide` на каждый загруженный стоп-кадр; фиксированного лимита на 4 узла нет.
 - Не проверено на GPU и на живом ComfyUI (`/object_info`): работа узла с INT8-моделью, Turbo/Pika LoRA и референсами; сколько якорей модель держит без артефактов.
 
-## Context Loop и masked editing в нативном ComfyUI
+## Context Loop upstream assets
 
-- Старый Fun ControlNet режим удалён из web-workbench и `POST /api/jobs`. Новые Context Loop workflows запускаются отдельно в ComfyUI, не через Workbench API.
-- Полный upstream Context Loop с Plan/Review, retry, checkpoint, resume и Assemble устанавливается Dockerfile по pin `ethanfel/ComfyUI-MiniMaxH3-Context-Loop` (`43afeffcc570beb5f7382593e79e4b211c7e02f6`) и обязательной GPL-3.0 зависимости MultiRef (`seitanism/ComfyUI-H3-Motion-Context-MultiRef`, `361624fb406b63eb6694442eac6c895fc1533a70`). Лицензионный текст и attribution: [`workflows/context-loop/UPSTREAM.md`](../workflows/context-loop/UPSTREAM.md).
-- Официальные masked workflows: [Masked Video Inpaint](../workflows/context-loop/Masked%20Video%20Inpaint%20-%20MiniMax%20H3%200.6.json) и [Ref2V Masked Video Inpaint](../workflows/context-loop/Ref2V%20Masked%20Video%20Inpaint%20-%20MiniMax%20H3%200.6.json). Используй собственные source video, mask и optional reference image. Белое в H3 latent mask генерируется, чёрное сохраняет source latent.
-- Context Loop использует штатный H3 sampler и модели H3 base; Pika H3 Flex/LCM остаётся отдельной вкладкой, совместимость с Context Loop не заявляется. Узлы и workflows не GPU-smoke-tested в рамках этой задачи.
-- Узлы добавлены в Dockerfile и lock, но действующий ComfyUI не обновлялся и не перезапускался. Live activation требует отдельного согласования Ани, проверки очереди и безопасного restart.
+- Старый Fun ControlNet режим удалён из web-workbench и `POST /api/jobs`. Context Loop теперь запускается отдельной вкладкой через Workbench API; полный Plan/Review, retry, checkpoint, resume и Assemble остаются в upstream nodes.
+- Используются pins `ethanfel/ComfyUI-MiniMaxH3-Context-Loop` (`43afeffcc570beb5f7382593e79e4b211c7e02f6`) и обязательная GPL-3.0 зависимость MultiRef (`seitanism/ComfyUI-H3-Motion-Context-MultiRef`, `361624fb406b63eb6694442eac6c895fc1533a70`). Лицензия и attribution: [`workflows/context-loop/UPSTREAM.md`](../workflows/context-loop/UPSTREAM.md).
+- Pinned workflow: [Masked Video Inpaint](../workflows/context-loop/Masked%20Video%20Inpaint%20-%20MiniMax%20H3%200.6.json) и [Ref2V Masked Video Inpaint](../workflows/context-loop/Ref2V%20Masked%20Video%20Inpaint%20-%20MiniMax%20H3%200.6.json). H3 mask semantics: белое генерируется, чёрное сохраняет source.
+- Для этих workflows требуются точные pruned UNET-модели, указанные в разделе Context Loop выше; `h3_base` не является автоматической заменой. Pika H3 Flex/LCM остаётся отдельным workflow, совместимость не заявляется.
+- Узлы закреплены в Dockerfile/lock, но текущий процесс ComfyUI не перезапускался и GPU smoke-test не проводился. Live activation требует отдельного согласования Ани, проверки очереди и безопасного restart.
 
 ## Загрузка весов
 

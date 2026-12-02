@@ -7,6 +7,43 @@ export interface RuntimeConfig {
 }
 
 export type SeedVrModel = '3b' | '7b' | '7b_sharp'
+export type ContextLoopWorkflow = 'masked_video_inpaint' | 'ref2v_masked_video_inpaint'
+export type OpenH3Route =
+    | 'nvidia_regenerate_2k'
+    | 'open_h3_ic_2k'
+    | 'open_h3_ic_4k'
+    | 'latent_upscale_2k_to_4k'
+
+export interface ContextLoopReadiness {
+    ready: boolean
+    message: string
+    missingNodes: string[]
+    missingModels: string[]
+}
+
+export interface ContextLoopJobOptions {
+    workflow: ContextLoopWorkflow
+    sourceVideo: File
+    maskVideo: File
+    referenceImage: File | null
+    prompt: string
+}
+
+export interface OpenH3Readiness {
+    ready: boolean
+    message: string
+    missingNodes: string[]
+    missingModels: string[]
+    schemaIssues: string[]
+    licenseIssues: string[]
+}
+
+export interface OpenH3JobOptions {
+    route: OpenH3Route
+    sourceVideo: File
+    prompt: string
+    licenseAcknowledged: boolean
+}
 
 export interface RealJobProgress {
     id: string | null
@@ -175,33 +212,84 @@ export async function runRealJob(
                         : options.mode === 'flashvsr'
                             ? { mode: options.mode, videoId, scale: options.scale, variant: options.variant }
                             : { mode: options.mode, videoId, scale: options.scale, model: options.model, batchSize: options.batchSize, temporalOverlap: options.temporalOverlap }
-        let job = parseJob(await requestJson('/api/jobs', signal, {
+        const initialJob = parseJob(await requestJson('/api/jobs', signal, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         }))
         submitted = true
-        onUpdate(job)
-        while (job.status !== 'complete') {
-            if (job.status === 'cancelled') {
-                return job
-            }
-            if (job.status === 'error') {
-                throw new Error(job.error ?? job.currentMessage)
-            }
-            if (job.id === null) {
-                throw new Error('Backend не вернул идентификатор ComfyUI job.')
-            }
-            await waitForPoll(signal)
-            job = parseJob(await requestJson(`/api/jobs/${encodeURIComponent(job.id)}`, signal))
-            onUpdate(job)
-        }
-        if (job.resultUrl === null) {
-            throw new Error('ComfyUI job завершился без видеофайла.')
-        }
-        return job
+        return await monitorRealJob(initialJob, onUpdate, signal)
     } finally {
         if (!submitted) {
             await Promise.all(uploadedIds.map(async (id) => {
                 await fetch(`/api/uploads/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => undefined)
+            }))
+        }
+    }
+}
+
+export async function getContextLoopReadiness(
+    workflow: ContextLoopWorkflow,
+    signal: AbortSignal,
+): Promise<ContextLoopReadiness> {
+    const path = `/api/context-loop/readiness?workflow=${encodeURIComponent(workflow)}`
+    return parseContextLoopReadiness(await requestJson(path, signal))
+}
+
+export async function runRealContextLoop(
+    options: ContextLoopJobOptions,
+    onUpdate: (progress: RealJobProgress) => void,
+    signal: AbortSignal,
+): Promise<RealJobProgress> {
+    if (!options.prompt.trim()) {
+        throw new Error('Для Context Loop нужен непустой промт.')
+    }
+    if (options.sourceVideo === options.maskVideo) {
+        throw new Error('Исходное видео и mask-video должны быть разными файлами.')
+    }
+    if (options.workflow === 'ref2v_masked_video_inpaint' && options.referenceImage === null) {
+        throw new Error('Для Ref2V загрузите изображение-референс.')
+    }
+    if (options.workflow === 'masked_video_inpaint' && options.referenceImage !== null) {
+        throw new Error('Изображение-референс доступно только в режиме Ref2V.')
+    }
+
+    const readiness = await getContextLoopReadiness(options.workflow, signal)
+    if (!readiness.ready) {
+        throw new Error(readiness.message)
+    }
+
+    const uploadedIds: string[] = []
+    let submitted = false
+    try {
+        const sourceVideoId = await uploadFile(options.sourceVideo, onUpdate, signal)
+        uploadedIds.push(sourceVideoId)
+        const maskVideoId = await uploadFile(options.maskVideo, onUpdate, signal)
+        uploadedIds.push(maskVideoId)
+        const referenceImageId = options.referenceImage === null
+            ? null
+            : await uploadFile(options.referenceImage, onUpdate, signal)
+        if (referenceImageId !== null) {
+            uploadedIds.push(referenceImageId)
+        }
+        const initialJob = parseJob(await requestJson('/api/jobs', signal, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: 'context_loop',
+                workflow: options.workflow,
+                sourceVideoId,
+                maskVideoId,
+                referenceImageId,
+                prompt: options.prompt,
+            }),
+        }))
+        submitted = true
+        return await monitorRealJob(initialJob, onUpdate, signal)
+    } finally {
+        if (!submitted) {
+            await Promise.all(uploadedIds.map(async (id) => {
+                await fetch(`/api/uploads/${encodeURIComponent(id)}`, {
+                    method: 'DELETE',
+                }).catch(() => undefined)
             }))
         }
     }
@@ -251,6 +339,98 @@ export function parseReadiness(value: unknown): ReadinessSnapshot {
     }
 }
 
+export async function getOpenH3Readiness(
+    route: OpenH3Route,
+    signal: AbortSignal,
+): Promise<OpenH3Readiness> {
+    const path = `/api/open-h3/readiness?route=${encodeURIComponent(route)}`
+    return parseOpenH3Readiness(await requestJson(path, signal))
+}
+
+export async function runRealOpenH3(
+    options: OpenH3JobOptions,
+    onUpdate: (progress: RealJobProgress) => void,
+    signal: AbortSignal,
+): Promise<RealJobProgress> {
+    if (!options.licenseAcknowledged) {
+        throw new Error('Подтверди применимость лицензии и территории.')
+    }
+    if (!options.sourceVideo.name.toLowerCase().endsWith('.mp4')) {
+        throw new Error('Для H3-маршрута нужен исходный MP4.')
+    }
+    if (options.route === 'latent_upscale_2k_to_4k') {
+        if (options.prompt.trim()) {
+            throw new Error('Для latent upscale промт не используется.')
+        }
+    } else if (!options.prompt.trim()) {
+        throw new Error('Для H3 Regenerate нужен ручной промт.')
+    }
+
+    const readiness = await getOpenH3Readiness(options.route, signal)
+    if (!readiness.ready) {
+        throw new Error(readiness.message)
+    }
+
+    const uploadedIds: string[] = []
+    let submitted = false
+    try {
+        const sourceVideoId = await uploadFile(options.sourceVideo, onUpdate, signal)
+        uploadedIds.push(sourceVideoId)
+        const initialJob = parseJob(await requestJson('/api/jobs', signal, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: 'open_h3',
+                route: options.route,
+                sourceVideoId,
+                prompt: options.prompt,
+                licenseAcknowledged: options.licenseAcknowledged,
+            }),
+        }))
+        submitted = true
+        return await monitorRealJob(initialJob, onUpdate, signal)
+    } finally {
+        if (!submitted) {
+            await Promise.all(uploadedIds.map(async (id) => {
+                await fetch(`/api/uploads/${encodeURIComponent(id)}`, {
+                    method: 'DELETE',
+                }).catch(() => undefined)
+            }))
+        }
+    }
+}
+
+export function parseOpenH3Readiness(value: unknown): OpenH3Readiness {
+    if (!isRecord(value) || typeof value.ready !== 'boolean'
+        || typeof value.message !== 'string' || !isStringArray(value.missingNodes)
+        || !isStringArray(value.missingModels) || !isStringArray(value.schemaIssues)
+        || !isStringArray(value.licenseIssues)) {
+        throw new Error('Backend вернул некорректную готовность H3 Regenerate.')
+    }
+    return {
+        ready: value.ready,
+        message: value.message,
+        missingNodes: value.missingNodes,
+        missingModels: value.missingModels,
+        schemaIssues: value.schemaIssues,
+        licenseIssues: value.licenseIssues,
+    }
+}
+
+export function parseContextLoopReadiness(value: unknown): ContextLoopReadiness {
+    if (!isRecord(value) || typeof value.ready !== 'boolean'
+        || typeof value.message !== 'string' || !isStringArray(value.missingNodes)
+        || !isStringArray(value.missingModels)) {
+        throw new Error('Backend вернул некорректную готовность Context Loop.')
+    }
+    return {
+        ready: value.ready,
+        message: value.message,
+        missingNodes: value.missingNodes,
+        missingModels: value.missingModels,
+    }
+}
+
 export function parseJob(value: unknown): RealJobProgress {
     if (!isRecord(value) || typeof value.id !== 'string' || typeof value.currentMessage !== 'string'
         || typeof value.filename !== 'string') {
@@ -284,6 +464,37 @@ async function requestJson(path: string, signal: AbortSignal, options: RequestIn
         throw new Error(message)
     }
     return data
+}
+
+async function monitorRealJob(
+    initialJob: RealJobProgress,
+    onUpdate: (progress: RealJobProgress) => void,
+    signal: AbortSignal,
+): Promise<RealJobProgress> {
+    let job = initialJob
+    onUpdate(job)
+    while (job.status !== 'complete') {
+        if (job.status === 'cancelled') {
+            return job
+        }
+        if (job.status === 'error') {
+            throw new Error(job.error ?? job.currentMessage)
+        }
+        if (job.id === null) {
+            throw new Error('Backend не вернул идентификатор ComfyUI job.')
+        }
+        await waitForPoll(signal)
+        job = parseJob(await requestJson(`/api/jobs/${encodeURIComponent(job.id)}`, signal))
+        onUpdate(job)
+    }
+    if (job.resultUrl === null) {
+        throw new Error('ComfyUI job завершился без видеофайла.')
+    }
+    return job
+}
+
+function isStringArray(value: unknown): value is string[] {
+    return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
 function uploadFile(file: File, onUpdate: (progress: RealJobProgress) => void, signal: AbortSignal): Promise<string> {

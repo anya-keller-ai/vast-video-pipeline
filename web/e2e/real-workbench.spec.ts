@@ -51,6 +51,13 @@ async function mockRealApi(page: Page): Promise<unknown[]> {
             await route.fulfill({ json: { realConnection: true } })
         } else if (path === '/api/model-bundles') {
             await route.fulfill({ json: bundleSnapshot })
+        } else if (path === '/api/context-loop/readiness') {
+            await route.fulfill({ json: {
+                ready: true,
+                message: 'Pinned nodes, exact models and queue are ready.',
+                missingNodes: [],
+                missingModels: [],
+            } })
         } else if (path.startsWith('/api/uploads/')) {
             await route.fulfill({ status: 201, json: { id: path.split('/').at(-1) } })
         } else if (path === '/api/jobs') {
@@ -302,4 +309,29 @@ test('real mode sends interpolation model and multiplier', async ({ page }) => {
     await page.getByRole('button', { name: 'Повысить FPS ×3' }).click()
     await expectRealOutput(page, 'upscale')
     expect(requests.at(-1)).toEqual({ mode: 'interpolate', videoId: expect.any(String), model: 'film', multiplier: 3 })
+})
+
+test('real Context Loop uploads source, mask and Ref2V image for one ComfyUI job', async ({ page }) => {
+    const requests = await mockRealApi(page)
+    const video = await makePlayableWebM(page)
+    await page.getByRole('tab', { name: 'Context Loop', exact: true }).click()
+    await expect(page.getByText('Pinned nodes, exact models and queue are ready.')).toBeVisible()
+    await page.locator('#context-loop-workflow').selectOption('ref2v_masked_video_inpaint')
+    await page.locator('#context-loop-source').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
+    await page.locator('#context-loop-mask').setInputFiles({ name: 'mask.webm', mimeType: 'video/webm', buffer: video })
+    await page.locator('#context-loop-reference').setInputFiles({
+        name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE,
+    })
+    await page.locator('#context-loop-prompt').fill('Replace the white region with a red lantern')
+    await page.getByRole('button', { name: 'Запустить Context Loop' }).click()
+    await expect(page.locator('.context-loop-result')).toBeVisible({ timeout: 20_000 })
+    await expect.poll(() => requests.length).toBe(1)
+    expect(requests.at(-1)).toEqual(expect.objectContaining({
+        mode: 'context_loop',
+        workflow: 'ref2v_masked_video_inpaint',
+        sourceVideoId: expect.any(String),
+        maskVideoId: expect.any(String),
+        referenceImageId: expect.any(String),
+        prompt: 'Replace the white region with a red lantern',
+    }))
 })

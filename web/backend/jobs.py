@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import secrets
 import time
 import uuid
@@ -21,6 +22,13 @@ from .comfy import (
     stringify_error,
 )
 from .config import Settings
+from .context_loop import (
+    ContextLoopWorkflow,
+    ContextLoopWorkflowError,
+    build_context_loop_prompt,
+    canonical_frame_count,
+    inspect_context_loop_readiness,
+)
 from .flashvsr import FLASHVSR_SAVE_NODE_ID, build_flashvsr_prompt, flashvsr_bundle_id
 from .flashvsr_progress import parse_flashvsr_progress
 from .frame_interpolation import (
@@ -31,6 +39,16 @@ from .frame_interpolation import (
 from .h3_guides import GuideFrame, GuideRequest
 from .media import count_video_frames, normalize_reference_video, probe_video
 from .model_bundles import ModelBundleManager
+from .open_h3 import (
+    OpenH3Inspection,
+    OpenH3WorkflowError,
+    build_open_h3_prompt,
+    inspect_open_h3_readiness,
+    is_loopback_comfy_url,
+    is_supported_open_h3_frame_count,
+    open_h3_frame_count_error,
+    route_spec,
+)
 from .pika import (
     PIKA_DRAFT_TO_FULL_NODE_CLASSES,
     PIKA_SAVE_NODE_ID,
@@ -57,11 +75,13 @@ from .workflows import (
 
 JobMode = Literal[
     "generation",
+    "context_loop",
     "upscale",
     "pika",
     "flashvsr",
     "upscale_model",
     "interpolate",
+    "open_h3",
 ]
 JobStatus = Literal["queued", "running", "complete", "error", "cancelled"]
 TERMINAL_STATUSES = frozenset({"complete", "error", "cancelled"})
@@ -379,6 +399,261 @@ class JobManager:
             )
         except Exception:
             self._cleanup_inputs({file.id for file in uploaded}, derived_paths)
+            raise
+
+    async def context_loop_readiness(
+        self, workflow: ContextLoopWorkflow
+    ) -> dict[str, object]:
+        _, missing_nodes, missing_models, error = await self._context_loop_preflight(
+            workflow
+        )
+        if error is None:
+            try:
+                queue = await self._comfy.queue()
+            except ComfyUIError:
+                error = "Не удалось проверить очередь ComfyUI; запуск заблокирован."
+            else:
+                for key in ("queue_running", "queue_pending"):
+                    value = queue.get(key)
+                    if not isinstance(value, list):
+                        error = (
+                            "ComfyUI вернул неполную очередь; запуск "
+                            "безопасно заблокирован."
+                        )
+                        break
+                    if value:
+                        error = "GPU занят текущей или внешней ComfyUI-задачей."
+                        break
+        ready = error is None
+        return {
+            "ready": ready,
+            "message": error
+            or "Pinned Context Loop узлы и точные H3-модели доступны; очередь "
+            "проверится повторно перед запуском.",
+            "missingNodes": list(missing_nodes),
+            "missingModels": list(missing_models),
+        }
+
+    async def open_h3_readiness(self, route: str) -> dict[str, object]:
+        _, inspection, error = await self._open_h3_preflight(route)
+        if error is None:
+            try:
+                queue = await self._comfy.queue()
+            except ComfyUIError:
+                error = "Не удалось проверить очередь ComfyUI; запуск заблокирован."
+            else:
+                for key in ("queue_running", "queue_pending"):
+                    value = queue.get(key)
+                    if not isinstance(value, list):
+                        error = (
+                            "ComfyUI вернул неполную очередь; запуск "
+                            "безопасно заблокирован."
+                        )
+                        break
+                    if value:
+                        error = "GPU занят текущей или внешней ComfyUI-задачей."
+                        break
+        return {
+            "ready": error is None,
+            "message": error
+            or "Узлы, модели, лицензии и очередь проверены; перед отправкой "
+            "workflow GPU будет проверен повторно.",
+            "missingNodes": list(inspection.missing_nodes) if inspection else [],
+            "missingModels": list(inspection.missing_models) if inspection else [],
+            "schemaIssues": list(inspection.schema_issues) if inspection else [],
+            "licenseIssues": list(inspection.license_issues) if inspection else [],
+        }
+
+    async def start_context_loop(
+        self,
+        workflow: ContextLoopWorkflow,
+        source_video_id: str,
+        mask_video_id: str,
+        prompt: str,
+        reference_image_id: str | None,
+    ) -> dict[str, object]:
+        async with self._submit_lock:
+            return await self._start_context_loop(
+                workflow,
+                source_video_id,
+                mask_video_id,
+                prompt,
+                reference_image_id,
+            )
+
+    async def _start_context_loop(
+        self,
+        workflow: ContextLoopWorkflow,
+        source_video_id: str,
+        mask_video_id: str,
+        prompt: str,
+        reference_image_id: str | None,
+    ) -> dict[str, object]:
+        object_info, _, _, preflight_error = await self._context_loop_preflight(
+            workflow
+        )
+        if preflight_error is not None or object_info is None:
+            raise JobNotReadyError(
+                preflight_error or "Не удалось проверить Context Loop workflow."
+            )
+        await self._require_gpu_idle()
+        if source_video_id == mask_video_id:
+            raise JobRequestError(
+                "Исходное видео и mask-video должны быть разными файлами."
+            )
+        if workflow == "ref2v_masked_video_inpaint" and reference_image_id is None:
+            raise JobRequestError("Для Ref2V загрузите изображение-референс.")
+        if workflow == "masked_video_inpaint" and reference_image_id is not None:
+            raise JobRequestError(
+                "Изображение-референс доступно только в режиме Ref2V."
+            )
+
+        uploaded: list[UploadedFile] = []
+        try:
+            source = self._get_uploaded_file(source_video_id, "video")
+            uploaded.append(source)
+            mask = self._get_uploaded_file(mask_video_id, "video")
+            uploaded.append(mask)
+            reference = (
+                self._get_uploaded_file(reference_image_id, "image")
+                if reference_image_id is not None
+                else None
+            )
+            if reference is not None:
+                uploaded.append(reference)
+
+            source_metadata = await probe_video(source.path)
+            mask_metadata = await probe_video(mask.path)
+            if (
+                source_metadata.width != mask_metadata.width
+                or source_metadata.height != mask_metadata.height
+            ):
+                raise JobRequestError(
+                    "Исходное видео и mask-video должны иметь одинаковые размеры кадра."
+                )
+            if not math.isclose(
+                source_metadata.frame_rate,
+                mask_metadata.frame_rate,
+                rel_tol=0.0,
+                abs_tol=0.001,
+            ):
+                raise JobRequestError(
+                    "FPS исходного видео и mask-video должны совпадать."
+                )
+            source_frames = await count_video_frames(source.path)
+            mask_frames = await count_video_frames(mask.path)
+            if source_frames != mask_frames:
+                raise JobRequestError(
+                    "Число кадров исходного видео и mask-video должно совпадать."
+                )
+            if not source_metadata.has_audio:
+                raise JobRequestError(
+                    "Текущий pinned workflow требует аудиодорожку в исходном видео."
+                )
+
+            job_id = uuid.uuid4().hex
+            run_name = f"context_loop_{job_id}"
+            try:
+                comfy_prompt = build_context_loop_prompt(
+                    workflow,
+                    object_info,
+                    source.filename,
+                    mask.filename,
+                    prompt,
+                    source_metadata.frame_rate,
+                    canonical_frame_count(source_frames, source_metadata.frame_rate),
+                    run_name,
+                    reference.filename if reference is not None else None,
+                )
+            except ContextLoopWorkflowError as error:
+                raise JobRequestError(str(error)) from error
+            return await self._submit(
+                job_id,
+                "context_loop",
+                comfy_prompt,
+                {file.id for file in uploaded},
+                [],
+                "h3_base",
+            )
+        except Exception:
+            self._cleanup_inputs({file.id for file in uploaded}, [])
+            raise
+
+    async def start_open_h3(
+        self,
+        route: str,
+        source_video_id: str,
+        prompt: str,
+        license_acknowledged: bool,
+    ) -> dict[str, object]:
+        async with self._submit_lock:
+            return await self._start_open_h3(
+                route,
+                source_video_id,
+                prompt,
+                license_acknowledged,
+            )
+
+    async def _start_open_h3(
+        self,
+        route: str,
+        source_video_id: str,
+        prompt: str,
+        license_acknowledged: bool,
+    ) -> dict[str, object]:
+        spec = route_spec(route)
+        if not license_acknowledged:
+            raise JobRequestError("Подтверди применимость лицензии и территории.")
+        object_info, _, preflight_error = await self._open_h3_preflight(route)
+        if preflight_error is not None or object_info is None:
+            raise JobNotReadyError(
+                preflight_error or "Не удалось проверить H3 workflow readiness."
+            )
+        await self._require_ready("h3_base")
+        await self._require_gpu_idle()
+
+        uploaded: list[UploadedFile] = []
+        try:
+            source = self._get_uploaded_file(source_video_id, "video")
+            uploaded.append(source)
+            metadata = await probe_video(source.path)
+            if (metadata.width, metadata.height) != spec.input_size:
+                width, height = spec.input_size
+                raise JobRequestError(
+                    f"Маршрут требует видео {width}×{height}; "
+                    f"получено {metadata.width}×{metadata.height}."
+                )
+            if not math.isclose(metadata.frame_rate, 24.0, rel_tol=0.0, abs_tol=0.01):
+                raise JobRequestError("Для H3-маршрутов требуется видео 24 FPS.")
+            if not metadata.has_audio:
+                raise JobRequestError("Исходное видео должно содержать аудиодорожку.")
+            frame_count = await count_video_frames(source.path)
+            if not is_supported_open_h3_frame_count(route, frame_count):
+                raise JobRequestError(open_h3_frame_count_error(route))
+            job_id = uuid.uuid4().hex
+            try:
+                workflow = build_open_h3_prompt(
+                    route,
+                    object_info,
+                    source.filename,
+                    prompt,
+                    job_id,
+                    secrets.randbits(64),
+                    metadata.frame_rate,
+                    frame_count,
+                )
+            except OpenH3WorkflowError as error:
+                raise JobRequestError(str(error)) from error
+            return await self._submit(
+                job_id,
+                "open_h3",
+                workflow,
+                {source.id},
+                [],
+                "h3_base",
+            )
+        except Exception:
+            self._cleanup_inputs({file.id for file in uploaded}, [])
             raise
 
     async def start_interpolation(
@@ -798,14 +1073,50 @@ class JobManager:
             job.error = execution_error
             job.current_message = execution_error
             return
-        output_node_id = {
-            "generation": "16",
-            "pika": PIKA_SAVE_NODE_ID,
-            "flashvsr": FLASHVSR_SAVE_NODE_ID,
-            "upscale_model": UPSCALE_MODEL_SAVE_NODE_ID,
-            "interpolate": INTERPOLATION_SAVE_NODE_ID,
-        }.get(job.mode, "7")
-        result = extract_video_result(history, job.prompt_id, output_node_id)
+        if job.mode == "open_h3":
+            output_node_ids = [
+                node_id
+                for node_id, node in job.prompt.items()
+                if node["class_type"] == "SaveVideo"
+            ]
+            if len(output_node_ids) != 1:
+                job.execution_finished = True
+                job.status = "error"
+                job.error = "H3 workflow не имеет единственного узла SaveVideo."
+                job.current_message = job.error
+                return
+            result = extract_video_result(
+                history,
+                job.prompt_id,
+                output_node_ids[0],
+            )
+        elif job.mode == "context_loop":
+            output_node_ids = [
+                node_id
+                for node_id, node in job.prompt.items()
+                if node["class_type"] == "MiniMaxH3ChainAssemble"
+            ]
+            if len(output_node_ids) != 1:
+                job.execution_finished = True
+                job.status = "error"
+                job.error = "Context Loop workflow не имеет единственного узла сборки."
+                job.current_message = job.error
+                return
+            result = extract_context_loop_video_result(
+                history,
+                job.prompt_id,
+                output_node_ids[0],
+                self._settings.output_root,
+            )
+        else:
+            output_node_id = {
+                "generation": "16",
+                "pika": PIKA_SAVE_NODE_ID,
+                "flashvsr": FLASHVSR_SAVE_NODE_ID,
+                "upscale_model": UPSCALE_MODEL_SAVE_NODE_ID,
+                "interpolate": INTERPOLATION_SAVE_NODE_ID,
+            }.get(job.mode, "7")
+            result = extract_video_result(history, job.prompt_id, output_node_id)
         if result is None:
             return
         job.result = result
@@ -874,6 +1185,102 @@ class JobManager:
         if uploaded.kind != expected_kind:
             raise JobRequestError(f"Ожидался файл типа {expected_kind}.")
         return uploaded
+
+    async def _open_h3_preflight(
+        self, route: str
+    ) -> tuple[dict[str, object] | None, OpenH3Inspection | None, str | None]:
+        _ = route_spec(route)
+        if not self._settings.real_connection:
+            return None, None, "REAL_CONNECTION отключён."
+        if not is_loopback_comfy_url(self._settings.comfyui_url):
+            return None, None, "H3 Regenerate принимает только loopback ComfyUI URL."
+        if self._model_bundles is not None:
+            blocked_reason = self._model_bundles.execution_blocked_reason("h3_base")
+            if blocked_reason is not None:
+                return None, None, blocked_reason
+            if not await self._model_bundles.bundle_ready("h3_base"):
+                return None, None, "Модели комплекта h3_base не проверены."
+        if not await self._comfy.health():
+            return None, None, "ComfyUI недоступен."
+        try:
+            object_info = await self._comfy.object_info()
+        except ComfyUIError:
+            return None, None, "Не удалось получить схему узлов ComfyUI."
+        try:
+            inspection = inspect_open_h3_readiness(route, object_info)
+        except OpenH3WorkflowError as error:
+            return None, None, str(error)
+        if inspection.missing_nodes:
+            return (
+                object_info,
+                inspection,
+                "Не установлены H3 узлы: " + ", ".join(inspection.missing_nodes) + ".",
+            )
+        if inspection.missing_models:
+            return (
+                object_info,
+                inspection,
+                "Не найдены точные H3 модели: "
+                + ", ".join(inspection.missing_models)
+                + ". Автоматическая подмена запрещена.",
+            )
+        if inspection.schema_issues:
+            return (
+                object_info,
+                inspection,
+                "Схема ComfyUI не совпадает с workflow: "
+                + "; ".join(inspection.schema_issues),
+            )
+        if inspection.license_issues:
+            return (
+                object_info,
+                inspection,
+                "Лицензии или территория не подтверждены: "
+                + "; ".join(inspection.license_issues),
+            )
+        return object_info, inspection, None
+
+    async def _context_loop_preflight(
+        self, workflow: ContextLoopWorkflow
+    ) -> tuple[
+        dict[str, object] | None,
+        tuple[str, ...],
+        tuple[str, ...],
+        str | None,
+    ]:
+        if not self._settings.real_connection:
+            return None, (), (), "REAL_CONNECTION отключён."
+        if not await self._comfy.health():
+            return None, (), (), "ComfyUI недоступен."
+        try:
+            object_info = await self._comfy.object_info()
+        except ComfyUIError:
+            return None, (), (), "Не удалось получить схему узлов ComfyUI."
+        try:
+            missing_nodes, missing_models = inspect_context_loop_readiness(
+                workflow, object_info
+            )
+        except ContextLoopWorkflowError as error:
+            return None, (), (), str(error)
+        if missing_nodes:
+            return (
+                object_info,
+                missing_nodes,
+                missing_models,
+                "Не установлены pinned Context Loop узлы: "
+                + ", ".join(missing_nodes)
+                + ".",
+            )
+        if missing_models:
+            return (
+                object_info,
+                missing_nodes,
+                missing_models,
+                "Не найдены точные модели Context Loop: "
+                + ", ".join(missing_models)
+                + ". Автоматическая подмена запрещена.",
+            )
+        return object_info, (), (), None
 
     async def _require_ready(self, bundle_id: str) -> None:
         if not self._settings.real_connection:
@@ -1012,6 +1419,60 @@ def extract_video_result(
             continue
         return ComfyVideoResult(filename, subfolder, folder_type)
     return None
+
+
+def extract_context_loop_video_result(
+    history: object,
+    prompt_id: str,
+    output_node_id: str,
+    output_root: Path,
+) -> ComfyVideoResult | None:
+    history_map = as_string_mapping(history)
+    if history_map is None:
+        return None
+    prompt_history = as_string_mapping(history_map.get(prompt_id))
+    if prompt_history is None:
+        return None
+    outputs = as_string_mapping(prompt_history.get("outputs"))
+    if outputs is None:
+        return None
+    try:
+        resolved_root = output_root.resolve(strict=True)
+    except OSError:
+        return None
+    for value in _walk_strings(outputs.get(output_node_id)):
+        candidate = Path(value)
+        if not candidate.is_absolute():
+            candidate = resolved_root / candidate
+        try:
+            resolved = candidate.resolve(strict=True)
+            relative = resolved.relative_to(resolved_root)
+        except (OSError, ValueError):
+            continue
+        if not resolved.is_file() or relative.suffix.lower() not in VIDEO_EXTENSIONS:
+            continue
+        subfolder = "" if relative.parent == Path(".") else relative.parent.as_posix()
+        return ComfyVideoResult(relative.name, subfolder, "output")
+    return None
+
+
+def _walk_strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        mapping = as_string_mapping(cast(object, value))
+        if mapping is None:
+            return []
+        return [
+            string for nested in mapping.values() for string in _walk_strings(nested)
+        ]
+    if isinstance(value, list):
+        return [
+            string
+            for nested in cast(list[object], value)
+            for string in _walk_strings(nested)
+        ]
+    return []
 
 
 def _walk_mappings(value: object) -> list[dict[str, object]]:

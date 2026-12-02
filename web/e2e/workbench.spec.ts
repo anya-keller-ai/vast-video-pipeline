@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { makePlayableWebM, PNG_FIXTURE } from './fixtures'
@@ -34,7 +34,7 @@ async function openStudio(page: Page): Promise<void> {
     await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true })).toBeVisible()
 }
 
-test('opens seven remaining model tabs without downloading on load or switching', async ({ page }) => {
+test('opens model tabs, Context Loop and H3 Regenerate without downloading on load or switching', async ({ page }) => {
     const externalRequests: string[] = []
     const bundleRequests: string[] = []
     page.on('request', (request) => {
@@ -59,12 +59,14 @@ test('opens seven remaining model tabs without downloading on load or switching'
     await expect(page.getByRole('tab', { name: 'FlashVSR+ Base' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'NVIDIA Regenerate 2K' })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: 'MiniMax H3 Fast' })).toHaveCount(0)
-    await expect(page.getByRole('tab')).toHaveCount(7)
+    await expect(page.getByRole('tab')).toHaveCount(9)
+    await expect(page.getByRole('tab', { name: 'Context Loop', exact: true })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'H3 Regenerate', exact: true })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'HY-OmniWeaving' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Загрузка доступна только в реальном режиме' })).toBeDisabled()
 
     const initialBundleRequestCount = bundleRequests.length
-    for (const family of ['Pika H3 Flex', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3', 'Повышение FPS']) {
+    for (const family of ['Pika H3 Flex', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3', 'Повышение FPS', 'Context Loop', 'H3 Regenerate']) {
         await page.getByRole('tab', { name: family, exact: true }).click()
     }
     expect(bundleRequests).toHaveLength(initialBundleRequestCount)
@@ -75,6 +77,69 @@ test('opens seven remaining model tabs without downloading on load or switching'
         await expect.poll(() => page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
     }
     expect(externalRequests).toEqual([])
+})
+
+test('Context Loop mock tab shows mask-video form without inference or downloads', async ({ page }) => {
+    const contextRequests: string[] = []
+    page.on('request', (request) => {
+        const path = new URL(request.url()).pathname
+        if (path.startsWith('/api/context-loop') || path === '/api/jobs'
+            || path.includes('/download')) {
+            contextRequests.push(`${request.method()} ${path}`)
+        }
+    })
+    await page.goto('/')
+    await page.getByRole('tab', { name: 'Context Loop', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Context Loop', exact: true })).toBeVisible()
+    await expect(page.locator('#context-loop-source')).toBeVisible()
+    await expect(page.locator('#context-loop-mask')).toBeVisible()
+    await expect(page.getByText('Доступно только при REAL_CONNECTION=true. Mock не запускает inference и не скачивает модели.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Запустить Context Loop' })).toBeDisabled()
+    expect(contextRequests).toEqual([])
+})
+
+test('H3 Regenerate shows four separate local workflows and stays inert in mock mode', async ({ page }) => {
+    const h3ControlRequests: string[] = []
+    page.on('request', (request) => {
+        const path = new URL(request.url()).pathname
+        if (path === '/api/open-h3/readiness' || path === '/api/jobs'
+            || path.startsWith('/api/uploads/')) {
+            h3ControlRequests.push(`${request.method()} ${path}`)
+        }
+    })
+    await page.goto('/')
+    await page.getByRole('tab', { name: 'H3 Regenerate', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'H3 Regenerate', exact: true })).toBeVisible()
+    await expect(page.getByRole('radio')).toHaveCount(4)
+    await expect(page.getByRole('radio', { name: /NVIDIA Regenerate.*768p/ })).toBeChecked()
+    await expect(page.getByText('В mock-режиме readiness не запрашивается.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Запустить H3 workflow' })).toBeDisabled()
+    const workflowLink = page.getByRole('link', { name: 'Скачать выбранный workflow JSON' })
+    await expect(workflowLink).toHaveAttribute(
+        'href',
+        '/api/open-h3/workflows/nvidia_regenerate_2k',
+    )
+    await expect(workflowLink).toHaveAttribute('download', 'H3-nvidia_regenerate_2k.json')
+    expect(h3ControlRequests).toEqual([])
+    const downloadPromise = page.waitForEvent('download')
+    await workflowLink.click()
+    const download = await downloadPromise
+    const downloadPath = await download.path()
+    if (downloadPath === null) throw new Error('Workflow download has no local path.')
+    const workflow: unknown = JSON.parse(await readFile(downloadPath, 'utf8'))
+    expect(workflow).toMatchObject({
+        nodes: expect.any(Array),
+        links: expect.any(Array),
+    })
+    await page.getByRole('radio', { name: /Open-H3 IC.*2560×1440/ }).check()
+    await expect(page.getByText(/Open-H3 IC требует число кадров/)).toBeVisible()
+    await page.getByRole('radio', { name: /Latent upscale.*2K/ }).check()
+    await expect(workflowLink).toHaveAttribute(
+        'href',
+        '/api/open-h3/workflows/latent_upscale_2k_to_4k',
+    )
+    await expect(page.getByLabel('Ручной prompt')).toHaveCount(0)
+    expect(h3ControlRequests).toEqual([])
 })
 
 test('Pika form has image and motion-video references without turbo toggle', async ({ page }) => {

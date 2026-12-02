@@ -3,9 +3,37 @@ import { fileURLToPath } from 'node:url'
 import solid from 'vite-plugin-solid'
 import { defineConfig } from 'vitest/config'
 import modelManifest from '../config/models.lock.json' with { type: 'json' }
+import nvidiaRegenerateWorkflow from '../workflows/nvidia-h3/regenerate-2k.json' with { type: 'json' }
+import openH3Ic2kWorkflow from '../workflows/open-h3/regenerate-2k-ic.json' with { type: 'json' }
+import openH3Ic4kWorkflow from '../workflows/open-h3/regenerate-4k-direct-ic.json' with { type: 'json' }
+import openH3UpscaleWorkflow from '../workflows/open-h3/upscale-2k-to-4k.json' with { type: 'json' }
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const modelAssets = new Map(modelManifest.models.map((asset) => [asset.id, asset]))
+const openH3Workflows = {
+    nvidia_regenerate_2k: {
+        filename: 'regenerate-2k.json',
+        workflow: nvidiaRegenerateWorkflow,
+    },
+    open_h3_ic_2k: {
+        filename: 'regenerate-2k-ic.json',
+        workflow: openH3Ic2kWorkflow,
+    },
+    open_h3_ic_4k: {
+        filename: 'regenerate-4k-direct-ic.json',
+        workflow: openH3Ic4kWorkflow,
+    },
+    latent_upscale_2k_to_4k: {
+        filename: 'upscale-2k-to-4k.json',
+        workflow: openH3UpscaleWorkflow,
+    },
+}
+
+type OpenH3Route = keyof typeof openH3Workflows
+
+function isOpenH3Route(value: string): value is OpenH3Route {
+    return Object.hasOwn(openH3Workflows, value)
+}
 
 function mockModelBundlesSnapshot() {
     const bundles = modelManifest.bundles.map((bundle) => {
@@ -71,6 +99,25 @@ export default defineConfig({
                 if (request.url === '/api/model-bundles') {
                     response.setHeader('Content-Type', 'application/json')
                     response.end(JSON.stringify(mockModelBundlesSnapshot()))
+                    return
+                }
+                const route = /^\/api\/open-h3\/workflows\/([^/?]+)$/.exec(
+                    request.url ?? '',
+                )?.[1]
+                if (route !== undefined) {
+                    if (!isOpenH3Route(route)) {
+                        response.statusCode = 404
+                        response.setHeader('Content-Type', 'application/json')
+                        response.end(JSON.stringify({ error: 'Неизвестный H3 workflow.' }))
+                        return
+                    }
+                    const selected = openH3Workflows[route]
+                    response.setHeader('Content-Type', 'application/json; charset=utf-8')
+                    response.setHeader(
+                        'Content-Disposition',
+                        `attachment; filename="${selected.filename}"`,
+                    )
+                    response.end(JSON.stringify(selected.workflow))
                     return
                 }
                 next()

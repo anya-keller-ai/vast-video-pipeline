@@ -134,7 +134,7 @@ class ComfyUIClient:
             raise ComfyUIError("ComfyUI вернул некорректную очередь.")
         return result
 
-    async def node_classes(self) -> frozenset[str]:
+    async def object_info(self) -> dict[str, object]:
         try:
             async with self._session.get(
                 f"{self._base_url}/object_info",
@@ -143,12 +143,15 @@ class ComfyUIClient:
                 payload = await _response_json(response)
         except (TimeoutError, aiohttp.ClientError) as error:
             raise ComfyUIError(
-                f"Не удалось получить список узлов ComfyUI: {error}"
+                f"Не удалось получить схему узлов ComfyUI: {error}"
             ) from error
         mapping = as_string_mapping(payload)
         if response.status >= 400 or mapping is None:
-            raise ComfyUIError("ComfyUI вернул некорректный список узлов.")
-        return frozenset(mapping)
+            raise ComfyUIError("ComfyUI вернул некорректную схему узлов.")
+        return mapping
+
+    async def node_classes(self) -> frozenset[str]:
+        return frozenset(await self.object_info())
 
     async def delete_queued(self, prompt_id: str) -> None:
         try:
