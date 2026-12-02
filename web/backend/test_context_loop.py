@@ -188,3 +188,12 @@ class FrontendControlWidgetTests(unittest.TestCase):
             "input_order": {"required": ["noise_seed"]},
         }
         self.assertEqual(_widget_inputs(node, info), {"noise_seed": 42})
+
+
+class IntegerComboWidgetTests(unittest.TestCase):
+    def test_integer_combo_is_a_widget(self) -> None:
+        from .context_loop import _is_widget_spec
+
+        self.assertTrue(_is_widget_spec([[1, 5, 22], {"default": 22}]))
+        self.assertTrue(_is_widget_spec([["video", "frames"], {"default": "video"}]))
+        self.assertFalse(_is_widget_spec(["H3_CHAIN_PLAN", {}]))

@@ -524,7 +524,10 @@ def _is_widget_spec(value: object) -> bool:
         and input_type in {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"}
     ) or (
         isinstance(input_type, list)
-        and all(isinstance(choice, str) for choice in cast(list[object], input_type))
+        and all(
+            isinstance(choice, (str, int)) and not isinstance(choice, bool)
+            for choice in cast(list[object], input_type)
+        )
     )
 
 

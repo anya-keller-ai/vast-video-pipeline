@@ -513,6 +513,8 @@ def _is_widget_spec(value: object) -> bool:
     if not isinstance(value, list) or not value:
         return False
     head = value[0]
+    if isinstance(head, list):
+        return True
     if not isinstance(head, str):
         return False
     return head in {

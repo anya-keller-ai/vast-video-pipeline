@@ -383,6 +383,14 @@ class WidgetSpecTests(unittest.TestCase):
 
         self.assertTrue(_is_widget_spec(["INT", {"default": 1}]))
         self.assertTrue(_is_widget_spec(["COMFY_DYNAMICCOMBO_V3", {}]))
-        self.assertFalse(_is_widget_spec([["a.safetensors", "b.safetensors"]]))
+        self.assertTrue(_is_widget_spec([["a.safetensors", "b.safetensors"]]))
         self.assertFalse(_is_widget_spec([]))
         self.assertFalse(_is_widget_spec("INT"))
+
+
+class ComboWidgetSpecTests(unittest.TestCase):
+    def test_combo_lists_count_as_widgets(self) -> None:
+        from .open_h3 import _is_widget_spec
+
+        self.assertTrue(_is_widget_spec([["model_a.safetensors"], {}]))
+        self.assertFalse(_is_widget_spec([]))
