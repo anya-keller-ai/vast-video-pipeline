@@ -217,3 +217,16 @@ class VideoUploadInputTests(unittest.TestCase):
             _video_upload_input_name(
                 {"LoadVideo": {"input": {"required": {}}}}, "LoadVideo"
             )
+
+
+class ReviewNodeTests(unittest.TestCase):
+    def test_interactive_review_is_disabled_for_automatic_runs(self) -> None:
+        from .context_loop import WorkflowNode, _disable_interactive_review
+
+        graph: dict[str, WorkflowNode] = {
+            "27": {"class_type": "MiniMaxH3ChainReview", "inputs": {"enabled": True}},
+            "20": {"class_type": "MiniMaxH3ChainAssemble", "inputs": {}},
+        }
+        _disable_interactive_review(graph)
+        self.assertEqual(graph["27"]["inputs"]["enabled"], False)
+        self.assertEqual(graph["20"]["inputs"], {})

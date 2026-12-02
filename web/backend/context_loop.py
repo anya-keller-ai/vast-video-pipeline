@@ -320,7 +320,14 @@ def build_context_loop_prompt(
     for node in graph.values():
         if node["class_type"] == "MiniMaxH3ChainAssemble":
             node["inputs"]["run_name"] = run_name
+    _disable_interactive_review(graph)
     return graph
+
+
+def _disable_interactive_review(graph: Mapping[str, WorkflowNode]) -> None:
+    for node in graph.values():
+        if node["class_type"] == "MiniMaxH3ChainReview":
+            node["inputs"]["enabled"] = False
 
 
 def context_loop_scene_lengths(canonical_frames: int) -> tuple[int, ...]:
