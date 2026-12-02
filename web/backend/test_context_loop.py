@@ -197,3 +197,23 @@ class IntegerComboWidgetTests(unittest.TestCase):
         self.assertTrue(_is_widget_spec([[1, 5, 22], {"default": 22}]))
         self.assertTrue(_is_widget_spec([["video", "frames"], {"default": "video"}]))
         self.assertFalse(_is_widget_spec(["H3_CHAIN_PLAN", {}]))
+
+
+class VideoUploadInputTests(unittest.TestCase):
+    def test_load_video_uses_schema_upload_input_name(self) -> None:
+        from .context_loop import ContextLoopWorkflowError, _video_upload_input_name
+
+        info: dict[str, object] = {
+            "LoadVideo": {
+                "input": {
+                    "required": {
+                        "file": ["COMBO", {"video_upload": True, "options": ["a.mp4"]}]
+                    }
+                }
+            }
+        }
+        self.assertEqual(_video_upload_input_name(info, "LoadVideo"), "file")
+        with self.assertRaises(ContextLoopWorkflowError):
+            _video_upload_input_name(
+                {"LoadVideo": {"input": {"required": {}}}}, "LoadVideo"
+            )

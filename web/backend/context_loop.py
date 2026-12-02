@@ -266,9 +266,10 @@ def build_context_loop_prompt(
     mask_slice_id = _single_node_id(graph, "MiniMaxH3ContexLoopMaskSlice")
     source_loader = graph[source_loader_id]
     source_loader_inputs = source_loader["inputs"]
-    if "video" not in source_loader_inputs:
-        raise ContextLoopWorkflowError("Узел LoadVideo не содержит вход video.")
-    source_loader_inputs["video"] = source_filename
+    upload_input = _video_upload_input_name(object_info, "LoadVideo")
+    if upload_input not in source_loader_inputs:
+        raise ContextLoopWorkflowError("Узел LoadVideo не содержит файловый вход.")
+    source_loader_inputs[upload_input] = source_filename
     source_components = graph[source_components_id]
     if source_components["class_type"] != "GetVideoComponents":
         raise ContextLoopWorkflowError("Некорректный узел GetVideoComponents.")
@@ -282,7 +283,7 @@ def build_context_loop_prompt(
         "class_type": source_loader["class_type"],
         "inputs": dict(source_loader_inputs),
     }
-    mask_loader["inputs"]["video"] = mask_filename
+    mask_loader["inputs"][upload_input] = mask_filename
     mask_components: WorkflowNode = {
         "class_type": "GetVideoComponents",
         "inputs": {"video": cast(JsonValue, [mask_loader_node_id, 0])},
@@ -457,6 +458,20 @@ def _link_sources(links: list[object]) -> dict[int, tuple[str, int]]:
             raise ContextLoopWorkflowError("В pinned workflow найдена неверная связь.")
         sources[link_id] = (str(origin_id), origin_slot)
     return sources
+
+
+def _video_upload_input_name(object_info: Mapping[str, object], node_class: str) -> str:
+    info = _as_mapping(object_info.get(node_class))
+    inputs = _as_mapping(info.get("input")) if info is not None else None
+    required = _as_mapping(inputs.get("required")) if inputs is not None else None
+    for name, spec in (required or {}).items():
+        spec_list = _as_list(spec)
+        options = (
+            _as_mapping(spec_list[1]) if spec_list and len(spec_list) > 1 else None
+        )
+        if options is not None and options.get("video_upload") is True:
+            return name
+    raise ContextLoopWorkflowError(f"В схеме {node_class} нет файлового входа видео.")
 
 
 def _widget_inputs(
