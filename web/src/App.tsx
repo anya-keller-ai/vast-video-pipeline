@@ -453,8 +453,7 @@ function App() {
     }
 
     const selectedBundle = () => modelBundles()?.bundles.find((bundle) => bundle.id === selectedBundleId())
-    const selectedBundleTelemetry = (): ModelDownloadTelemetry | null => {
-        const bundle = selectedBundle()
+    const bundleTelemetry = (bundle: ModelBundle | undefined): ModelDownloadTelemetry | null => {
         if (bundle === undefined || bundle.phase !== 'downloading'
             || modelBundles()?.activeDownloadBundleId !== bundle.id) {
             return null
@@ -463,6 +462,53 @@ function App() {
             downloadProgressSamples(),
             bundle.pendingBytes,
             window.performance.now(),
+        )
+    }
+    const selectedBundleTelemetry = () => bundleTelemetry(selectedBundle())
+
+    const renderRouteBundleSetup = (bundleId: string): JSX.Element => {
+        const snapshot = modelBundles()
+        if (bundleStatusLoading() || snapshot === null) {
+            return <p class="bundle-status-note" role="status">Читаю состояние комплектов; загрузка не запускается.</p>
+        }
+        const bundle = snapshot.bundles.find((item) => item.id === bundleId)
+        if (bundle === undefined) {
+            return <p class="bundle-error" role="alert">В model manifest отсутствует комплект {bundleId}.</p>
+        }
+        const activeBundle = snapshot.activeDownloadBundleId === null
+            || snapshot.activeDownloadBundleId === bundle.id
+            ? undefined
+            : snapshot.bundles.find((item) => item.id === snapshot.activeDownloadBundleId)
+        return (
+            <>
+                <Show when={activeBundle}>
+                    {(active) => (
+                        <>
+                            <p class="bundle-status-note" role="status">Продолжается загрузка комплекта {active().title}.</p>
+                            <ModelBundleSetup
+                                bundle={active()}
+                                realConnection={realConnection() === true}
+                                error={bundleActionError()}
+                                onDownload={() => startBundleDownload(active().id)}
+                                onCancel={() => stopBundleDownload(active().id)}
+                                onDelete={() => deleteBundle(active())}
+                                isActiveDownload={true}
+                                telemetry={bundleTelemetry(active())}
+                            />
+                        </>
+                    )}
+                </Show>
+                <ModelBundleSetup
+                    bundle={bundle}
+                    realConnection={realConnection() === true}
+                    error={bundleActionError()}
+                    onDownload={() => startBundleDownload(bundle.id)}
+                    onCancel={() => stopBundleDownload(bundle.id)}
+                    onDelete={() => deleteBundle(bundle)}
+                    isActiveDownload={snapshot.activeDownloadBundleId === bundle.id}
+                    telemetry={bundleTelemetry(bundle)}
+                />
+            </>
         )
     }
 
@@ -959,10 +1005,12 @@ function App() {
                     <ContextLoopWorkbench
                         active={activeFamily() === 'context-loop'}
                         realConnection={realConnection() === true}
+                        renderModelBundleSetup={renderRouteBundleSetup}
                     />
                     <OpenH3Workbench
                         active={activeFamily() === 'open-h3'}
                         realConnection={realConnection() === true}
+                        renderModelBundleSetup={renderRouteBundleSetup}
                     />
                 </section>
             </main>
@@ -985,7 +1033,7 @@ interface ModelBundleSetupProps {
     onDownload: () => void
     onCancel: () => void
     onDelete: () => void
-    onMockPreview: () => void
+    onMockPreview?: () => void
 }
 
 function ModelBundleSetup(props: ModelBundleSetupProps) {
@@ -1081,8 +1129,8 @@ function ModelBundleSetup(props: ModelBundleSetupProps) {
                         Удалить файлы этого комплекта…
                     </button>
                 </Show>
-                <Show when={!props.realConnection}>
-                    <button class={buttonStyles({ tone: 'secondary' })} type="button" onClick={() => props.onMockPreview()}>Открыть mock-форму без моделей</button>
+                <Show when={!props.realConnection && props.onMockPreview !== undefined}>
+                    <button class={buttonStyles({ tone: 'secondary' })} type="button" onClick={() => props.onMockPreview?.()}>Открыть mock-форму без моделей</button>
                 </Show>
             </div>
         </section>

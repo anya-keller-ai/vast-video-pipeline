@@ -173,3 +173,18 @@ class ContextLoopWorkflowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrontendControlWidgetTests(unittest.TestCase):
+    def test_trailing_control_after_generate_value_is_dropped(self) -> None:
+        from .context_loop import _widget_inputs
+
+        node: dict[str, object] = {
+            "type": "RandomNoise",
+            "widgets_values": [42, "randomize"],
+        }
+        info: dict[str, object] = {
+            "input": {"required": {"noise_seed": ["INT", {"default": 0}]}},
+            "input_order": {"required": ["noise_seed"]},
+        }
+        self.assertEqual(_widget_inputs(node, info), {"noise_seed": 42})

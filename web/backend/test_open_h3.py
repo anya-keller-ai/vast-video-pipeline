@@ -12,6 +12,7 @@ from .open_h3 import (
     is_loopback_comfy_url,
     is_supported_open_h3_frame_count,
     load_open_h3_workflow,
+    route_bundle_id,
     validate_open_h3_workflow,
     workflow_node_classes,
 )
@@ -241,6 +242,21 @@ class OpenH3WorkflowTests(unittest.TestCase):
                 self.assertNotIn("LynnRealH3VAELoader", types)
                 self.assertNotIn("MiniMaxH3LatentUpscaleWithModel", types)
 
+    def test_workflow_model_choices_match_manifest_root_targets(self) -> None:
+        for route in ROUTE_KEYS:
+            with self.subTest(route=route):
+                workflow = load_open_h3_workflow(route)
+                for node in _nodes(workflow):
+                    widget_values = node.get("widgets_values")
+                    if not isinstance(widget_values, list):
+                        continue
+                    for value in widget_values:
+                        if isinstance(value, str) and value.lower().endswith(
+                            MODEL_SUFFIXES
+                        ):
+                            self.assertNotIn("/", value)
+                            self.assertNotIn("\\\\", value)
+
     def test_readiness_checks_nodes_models_schema_and_license_without_network(
         self,
     ) -> None:
@@ -345,3 +361,28 @@ class OpenH3WorkflowTests(unittest.TestCase):
         links.append(copy.deepcopy(links[0]))
         with self.assertRaises(OpenH3WorkflowError):
             validate_open_h3_workflow(broken)
+
+
+class RouteBundleTests(unittest.TestCase):
+    def test_each_route_checks_its_own_model_bundle(self) -> None:
+        self.assertEqual(
+            route_bundle_id("nvidia_regenerate_2k"), "nvidia_regenerate_2k"
+        )
+        self.assertEqual(route_bundle_id("open_h3_ic_2k"), "open_h3_ic")
+        self.assertEqual(route_bundle_id("open_h3_ic_4k"), "open_h3_ic")
+        self.assertEqual(
+            route_bundle_id("latent_upscale_2k_to_4k"),
+            "open_h3_latent_upscale_2k_to_4k",
+        )
+        self.assertNotIn("h3_base", {route_bundle_id(route) for route in ROUTE_KEYS})
+
+
+class WidgetSpecTests(unittest.TestCase):
+    def test_combo_choice_lists_are_not_treated_as_hashable_types(self) -> None:
+        from .open_h3 import _is_widget_spec
+
+        self.assertTrue(_is_widget_spec(["INT", {"default": 1}]))
+        self.assertTrue(_is_widget_spec(["COMFY_DYNAMICCOMBO_V3", {}]))
+        self.assertFalse(_is_widget_spec([["a.safetensors", "b.safetensors"]]))
+        self.assertFalse(_is_widget_spec([]))
+        self.assertFalse(_is_widget_spec("INT"))

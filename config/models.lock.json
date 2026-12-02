@@ -264,6 +264,149 @@
             "revision": "aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc",
             "format": "safetensors",
             "loader": "comfyui-frame-interpolation"
+        },
+        {
+            "id": "h3_diffusion_fl2va_pruned_int8",
+            "repository": "Comfy-Org/MiniMax-H3",
+            "source": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+            "target": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+            "bytes": 20970379616,
+            "sha256": "e889202c41dafb67b10d67b97f0d8541508036a6090af23425a5c2615d03c47a",
+            "required": true,
+            "license_review": "MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
+            "format": "safetensors-int8-convrot",
+            "loader": "comfyui-distorch-unet"
+        },
+        {
+            "id": "h3_diffusion_ref2va_pruned_int8",
+            "repository": "Comfy-Org/MiniMax-H3",
+            "source": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+            "target": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+            "bytes": 20970379616,
+            "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
+            "required": true,
+            "license_review": "MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
+            "format": "safetensors-int8-convrot",
+            "loader": "comfyui-distorch-unet"
+        },
+        {
+            "id": "h3_text_encoder_nvfp4_awq",
+            "repository": "Comfy-Org/MiniMax-H3",
+            "source": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+            "target": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+            "bytes": 15687142551,
+            "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6",
+            "required": true,
+            "license_review": "MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
+            "format": "safetensors-nvfp4-awq",
+            "loader": "comfyui-distorch-clip"
+        },
+        {
+            "id": "h3_regenerate_2k_lora",
+            "repository": "Efficient-Large-Model/Open-H3-Regenerate-2K",
+            "source": "lora/open_h3_regenerate_2k_lora.safetensors",
+            "target": "loras/open_h3_regenerate_2k_lora.safetensors",
+            "bytes": 12452449080,
+            "sha256": "8e36a0912ab72f7f3b00f41e3c7c97c7dfdec21e66c88ab22f08b9b0c681bb04",
+            "required": true,
+            "license_review": "Model card указывает MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "50c09cf1df5f9262b9279868c1c666bd5fe3476b",
+            "format": "safetensors-fp32-lora",
+            "loader": "open-h3-regenerate-lora"
+        },
+        {
+            "id": "h3_sharp_curve_branches",
+            "repository": "Efficient-Large-Model/Open-H3-Regenerate-2K",
+            "source": "lora/sharp_curve_branches.safetensors",
+            "target": "loras/sharp_curve_branches.safetensors",
+            "bytes": 1238746768,
+            "sha256": "26ff1c4ea50fc5b0cea252912b67ec308a65d534cef026ef56f415ae92102e4e",
+            "required": true,
+            "license_review": "Model card указывает MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "50c09cf1df5f9262b9279868c1c666bd5fe3476b",
+            "format": "safetensors-lora",
+            "loader": "open-h3-regenerate-lora"
+        },
+        {
+            "id": "h3_fast_vae_noncausal_24l",
+            "repository": "Efficient-Large-Model/Open-H3-Regenerate-2K",
+            "source": "vae_fast/fast_h3_vae_noncausal_24l.safetensors",
+            "target": "vae/fast_h3_vae_noncausal_24l.safetensors",
+            "bytes": 6471256328,
+            "sha256": "8658f1e85b5997c4ba716406a2f148bfa36cf97d4d5fcd402c7bd341f54e77a1",
+            "required": true,
+            "license_review": "Model card указывает MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "50c09cf1df5f9262b9279868c1c666bd5fe3476b",
+            "format": "safetensors",
+            "loader": "open-h3-regenerate-fast-vae"
+        },
+        {
+            "id": "h3_latent_upscaler_3d_fp32",
+            "repository": "LBH-123-AI/Minimax_h3_latent_Upscaler",
+            "source": "minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_fp32.pth",
+            "target": "latent_upscale_models/minimax_h3_latent_upscaler_3d_conv_v1_fp32.pth",
+            "bytes": 1381251539,
+            "sha256": "d54716fe021a0b653ef07943e3ea4f704a26f3f60a23f905cf45dc87de149f68",
+            "required": true,
+            "license_review": "Model card указывает Apache-2.0; применимость лицензии базовой H3 модели и территории проверяется отдельно.",
+            "revision": "85a0187096046badc0a71ab6bd6be182ab06c0f4",
+            "format": "pytorch-pth-fp32",
+            "loader": "MinimaxH3LatentUpscaler3D"
+        },
+        {
+            "id": "h3_hyperflow_8step_bf16",
+            "repository": "drbaph/MiniMax-H3-Turbo-Lora-ComfyUI",
+            "source": "minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors",
+            "target": "loras/minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors",
+            "bytes": 3926338288,
+            "sha256": "9d08ffe79fd252a5feec3b53f074fbc12bfea9bb486c84af21a5db46854d0198",
+            "required": true,
+            "license_review": "Карточка конвертации указывает Apache-2.0, upstream videorebirth/hyperflow — MiniMax H3 Community; применимые условия весов требуют проверки.",
+            "revision": "bb2bc497cbaca89dadd0bcf1856eed4f8275be20",
+            "format": "safetensors-bf16-lora",
+            "loader": "comfyui-lora"
+        },
+        {
+            "id": "h3_lms_sharp_r64",
+            "repository": "Efficient-Large-Model/Open-H3-Regenerate-2K-IC",
+            "source": "lora/minimax_h3_lms_v1.0_r64.safetensors",
+            "target": "loras/minimax_h3_lms_v1.0_r64.safetensors",
+            "bytes": 1239664536,
+            "sha256": "16f3195bc6bffa431c0598dc2031e520ba058b4fcbc9f104db9e3fdfdeacf60c",
+            "required": true,
+            "license_review": "Model card указывает MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "54a7104b204fb46486cf85c2f600942118186d57",
+            "format": "safetensors-lora",
+            "loader": "comfyui-lora"
+        },
+        {
+            "id": "h3_open_regenerate_ic_comfy_bf16",
+            "repository": "slmonker/Open-H3-Regenerate-2K-IC-ComfyUI",
+            "source": "minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors",
+            "target": "loras/minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors",
+            "bytes": 5868430560,
+            "sha256": "a0c93dce50d9034cc084073b6c095d09ff25ad02351ac4d4f10113d67ae64ab3",
+            "required": true,
+            "license_review": "Model card указывает MiniMax H3 Community License Agreement; применимость лицензии и территории не подтверждена.",
+            "revision": "7d6e5e288e9ff9d6f6812abb6540e84327fa74bf",
+            "format": "safetensors-bf16-lora",
+            "loader": "comfyui-lora"
+        },
+        {
+            "id": "h3_latent_upscaler_3d_fp16",
+            "repository": "LBH-123-AI/Minimax_h3_latent_Upscaler",
+            "source": "minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_fp16.safetensors",
+            "target": "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors",
+            "bytes": 690592672,
+            "sha256": "043e5a48e161610ef6c3ea974645220354d06fa618abca15f76d084812eb55c2",
+            "required": true,
+            "license_review": "Model card указывает Apache-2.0; сохранённое workflow имя byte-identical по SHA-256 официальному conv_v1 файлу.",
+            "revision": "85a0187096046badc0a71ab6bd6be182ab06c0f4",
+            "format": "safetensors-fp16",
+            "loader": "MinimaxH3LatentUpscaler3D"
         }
     ],
     "bundles": [
@@ -411,6 +554,83 @@
             "required_nodes": [
                 "FrameInterpolationModelLoader",
                 "WorkbenchChunkedInterpolate"
+            ]
+        },
+        {
+            "id": "context_loop_masked_video_inpaint",
+            "title": "Context Loop · Masked Video Inpaint",
+            "assets": [
+                "h3_diffusion_fl2va_pruned_int8",
+                "h3_text_encoder_int8",
+                "h3_video_vae",
+                "h3_audio_vae"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "masked_video_inpaint"
+            ]
+        },
+        {
+            "id": "context_loop_ref2v_masked_video_inpaint",
+            "title": "Context Loop · Ref2V Masked Video Inpaint",
+            "assets": [
+                "h3_diffusion_ref2va_pruned_int8",
+                "h3_text_encoder_int8",
+                "h3_video_vae",
+                "h3_audio_vae"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "ref2v_masked_video_inpaint"
+            ]
+        },
+        {
+            "id": "nvidia_regenerate_2k",
+            "title": "H3 Regenerate · NVIDIA 2K",
+            "assets": [
+                "h3_regenerate_2k_lora",
+                "h3_sharp_curve_branches",
+                "h3_fast_vae_noncausal_24l",
+                "h3_diffusion_fl2va_pruned_int8",
+                "h3_diffusion_ref2va_pruned_int8",
+                "h3_text_encoder_nvfp4_awq",
+                "h3_video_vae",
+                "h3_audio_vae",
+                "h3_latent_upscaler_3d_fp32"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "nvidia_regenerate_2k"
+            ]
+        },
+        {
+            "id": "open_h3_ic",
+            "title": "H3 Regenerate · Open-H3 IC 2K / 4K",
+            "assets": [
+                "h3_hyperflow_8step_bf16",
+                "h3_latent_upscaler_3d_fp16",
+                "h3_lms_sharp_r64",
+                "h3_open_regenerate_ic_comfy_bf16",
+                "h3_diffusion_ref2v_int8",
+                "h3_video_vae",
+                "h3_text_encoder_int8"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "open_h3_ic_2k",
+                "open_h3_ic_4k"
+            ]
+        },
+        {
+            "id": "open_h3_latent_upscale_2k_to_4k",
+            "title": "H3 Regenerate · Latent upscale 2K → 4K",
+            "assets": [
+                "h3_latent_upscaler_3d_fp16",
+                "h3_video_vae"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "latent_upscale_2k_to_4k"
             ]
         }
     ]

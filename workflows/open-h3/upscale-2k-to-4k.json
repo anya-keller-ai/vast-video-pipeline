@@ -133,7 +133,7 @@
         "Node name for S&R": "VAELoader"
       },
       "widgets_values": [
-        "MiniMax-H3\\minimax_h3_video_vae_fp16.safetensors"
+        "minimax_h3_video_vae_fp16.safetensors"
       ]
     },
     {

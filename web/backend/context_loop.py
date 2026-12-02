@@ -464,6 +464,8 @@ def _widget_inputs(
 ) -> dict[str, JsonValue]:
     values = _as_list(node.get("widgets_values")) or []
     names = _widget_names(node_info)
+    while len(values) > len(names) and _is_frontend_control_value(values[-1]):
+        values = values[:-1]
     if len(values) != len(names):
         raise ContextLoopWorkflowError(
             f"Workflow widgets_values не совпадает с текущей схемой узла "
@@ -473,6 +475,13 @@ def _widget_inputs(
         name: _serialize_widget_value(value)
         for name, value in zip(names, values, strict=True)
     }
+
+
+FRONTEND_CONTROL_VALUES = frozenset({"fixed", "increment", "decrement", "randomize"})
+
+
+def _is_frontend_control_value(value: object) -> bool:
+    return isinstance(value, str) and value in FRONTEND_CONTROL_VALUES
 
 
 def _serialize_widget_value(value: object) -> JsonValue:

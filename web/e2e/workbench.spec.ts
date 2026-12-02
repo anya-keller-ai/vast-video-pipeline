@@ -41,7 +41,7 @@ test('opens model tabs, Context Loop and H3 Regenerate without downloading on lo
         if (!request.url().startsWith('http://127.0.0.1:4173/')) {
             externalRequests.push(request.url())
         }
-        if (new URL(request.url()).pathname === '/api/model-bundles') {
+        if (new URL(request.url()).pathname.startsWith('/api/model-bundles')) {
             bundleRequests.push(request.method())
         }
     })
@@ -79,13 +79,17 @@ test('opens model tabs, Context Loop and H3 Regenerate without downloading on lo
     expect(externalRequests).toEqual([])
 })
 
-test('Context Loop mock tab shows mask-video form without inference or downloads', async ({ page }) => {
+test('Context Loop mock tab shows the matching model bundle without inference or downloads', async ({ page }) => {
     const contextRequests: string[] = []
+    const bundleActions: string[] = []
     page.on('request', (request) => {
         const path = new URL(request.url()).pathname
         if (path.startsWith('/api/context-loop') || path === '/api/jobs'
             || path.includes('/download')) {
             contextRequests.push(`${request.method()} ${path}`)
+        }
+        if (path.startsWith('/api/model-bundles/')) {
+            bundleActions.push(`${request.method()} ${path}`)
         }
     })
     await page.goto('/')
@@ -94,17 +98,26 @@ test('Context Loop mock tab shows mask-video form without inference or downloads
     await expect(page.locator('#context-loop-source')).toBeVisible()
     await expect(page.locator('#context-loop-mask')).toBeVisible()
     await expect(page.getByText('Доступно только при REAL_CONNECTION=true. Mock не запускает inference и не скачивает модели.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Комплект Context Loop · Masked Video Inpaint' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Загрузка доступна только в реальном режиме' })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Запустить Context Loop' })).toBeDisabled()
+    await page.locator('#context-loop-workflow').selectOption('ref2v_masked_video_inpaint')
+    await expect(page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })).toBeVisible()
     expect(contextRequests).toEqual([])
+    expect(bundleActions).toEqual([])
 })
 
-test('H3 Regenerate shows four separate local workflows and stays inert in mock mode', async ({ page }) => {
+test('H3 Regenerate shows route-specific model bundles and stays inert in mock mode', async ({ page }) => {
     const h3ControlRequests: string[] = []
+    const bundleActions: string[] = []
     page.on('request', (request) => {
         const path = new URL(request.url()).pathname
         if (path === '/api/open-h3/readiness' || path === '/api/jobs'
             || path.startsWith('/api/uploads/')) {
             h3ControlRequests.push(`${request.method()} ${path}`)
+        }
+        if (path.startsWith('/api/model-bundles/')) {
+            bundleActions.push(`${request.method()} ${path}`)
         }
     })
     await page.goto('/')
@@ -113,6 +126,8 @@ test('H3 Regenerate shows four separate local workflows and stays inert in mock 
     await expect(page.getByRole('radio')).toHaveCount(4)
     await expect(page.getByRole('radio', { name: /NVIDIA Regenerate.*768p/ })).toBeChecked()
     await expect(page.getByText('В mock-режиме readiness не запрашивается.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Комплект H3 Regenerate · NVIDIA 2K' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Загрузка доступна только в реальном режиме' })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Запустить H3 workflow' })).toBeDisabled()
     const workflowLink = page.getByRole('link', { name: 'Скачать выбранный workflow JSON' })
     await expect(workflowLink).toHaveAttribute(
@@ -133,13 +148,16 @@ test('H3 Regenerate shows four separate local workflows and stays inert in mock 
     })
     await page.getByRole('radio', { name: /Open-H3 IC.*2560×1440/ }).check()
     await expect(page.getByText(/Open-H3 IC требует число кадров/)).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Комплект H3 Regenerate · Open-H3 IC 2K / 4K' })).toBeVisible()
     await page.getByRole('radio', { name: /Latent upscale.*2K/ }).check()
+    await expect(page.getByRole('region', { name: 'Комплект H3 Regenerate · Latent upscale 2K → 4K' })).toBeVisible()
     await expect(workflowLink).toHaveAttribute(
         'href',
         '/api/open-h3/workflows/latent_upscale_2k_to_4k',
     )
     await expect(page.getByLabel('Ручной prompt')).toHaveCount(0)
     expect(h3ControlRequests).toEqual([])
+    expect(bundleActions).toEqual([])
 })
 
 test('Pika form has image and motion-video references without turbo toggle', async ({ page }) => {

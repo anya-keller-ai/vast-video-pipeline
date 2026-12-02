@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
+import type { JSX } from 'solid-js'
 import {
     cancelRealJob,
     getContextLoopReadiness,
@@ -14,6 +15,12 @@ import { validateVideoFile } from './mock-pipeline'
 interface ContextLoopWorkbenchProps {
     active: boolean
     realConnection: boolean
+    renderModelBundleSetup: (bundleId: string) => JSX.Element
+}
+
+const WORKFLOW_BUNDLE_IDS: Record<ContextLoopWorkflow, string> = {
+    masked_video_inpaint: 'context_loop_masked_video_inpaint',
+    ref2v_masked_video_inpaint: 'context_loop_ref2v_masked_video_inpaint',
 }
 
 const WORKFLOW_OPTIONS: readonly { value: ContextLoopWorkflow; label: string }[] = [
@@ -381,6 +388,9 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
                                 </Show>
                             </>
                         )}
+                    </Show>
+                    <Show when={props.active}>
+                        {props.renderModelBundleSetup(WORKFLOW_BUNDLE_IDS[workflow()])}
                     </Show>
                     <p class="context-loop-note">Source и mask-video должны совпадать по размеру, FPS и числу кадров. Source должен содержать аудио. После приведения к 24 FPS длина — сетка H3 17k+5.</p>
 

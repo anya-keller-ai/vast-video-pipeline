@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
+import type { JSX } from 'solid-js'
 import { validateVideoFile } from './mock-pipeline'
 import {
     cancelRealJob,
@@ -10,6 +11,14 @@ import type { OpenH3Readiness, OpenH3Route, RealJobProgress } from './real-conne
 interface OpenH3WorkbenchProps {
     active: boolean
     realConnection: boolean
+    renderModelBundleSetup: (bundleId: string) => JSX.Element
+}
+
+const ROUTE_BUNDLE_IDS: Record<OpenH3Route, string> = {
+    nvidia_regenerate_2k: 'nvidia_regenerate_2k',
+    open_h3_ic_2k: 'open_h3_ic',
+    open_h3_ic_4k: 'open_h3_ic',
+    latent_upscale_2k_to_4k: 'open_h3_latent_upscale_2k_to_4k',
 }
 
 const ROUTE_OPTIONS: readonly {
@@ -238,7 +247,7 @@ export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
                 <div>
                     <p class="section-kicker">Локальные ComfyUI workflows</p>
                     <h2>H3 Regenerate</h2>
-                    <p>Выбери один из четырёх маршрутов. Мастерская не скачивает модели и не вызывает cloud API.</p>
+                    <p>Выбери один из четырёх маршрутов. Загрузка моделей начинается только по явной кнопке в комплекте маршрута; cloud API не используется.</p>
                 </div>
                 <a class="context-loop-download" href={workflowHref()} download={`H3-${route()}.json`}>
                     Скачать выбранный workflow JSON
@@ -380,6 +389,9 @@ export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
                                 {(item) => <li>{item}</li>}
                             </For>
                         </ul>
+                    </Show>
+                    <Show when={props.active}>
+                        {props.renderModelBundleSetup(ROUTE_BUNDLE_IDS[route()])}
                     </Show>
                     <p class="context-loop-note">Workflow отправляется только в loopback ComfyUI и только при пустой известной очереди. Неизвестные схемы и неподтверждённые лицензии блокируют job.</p>
                     <Show when={job()}>

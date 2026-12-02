@@ -47,6 +47,7 @@ from .open_h3 import (
     is_loopback_comfy_url,
     is_supported_open_h3_frame_count,
     open_h3_frame_count_error,
+    route_bundle_id,
     route_spec,
 )
 from .pika import (
@@ -1195,11 +1196,12 @@ class JobManager:
         if not is_loopback_comfy_url(self._settings.comfyui_url):
             return None, None, "H3 Regenerate принимает только loopback ComfyUI URL."
         if self._model_bundles is not None:
-            blocked_reason = self._model_bundles.execution_blocked_reason("h3_base")
+            bundle_id = route_bundle_id(route)
+            blocked_reason = self._model_bundles.execution_blocked_reason(bundle_id)
             if blocked_reason is not None:
                 return None, None, blocked_reason
-            if not await self._model_bundles.bundle_ready("h3_base"):
-                return None, None, "Модели комплекта h3_base не проверены."
+            if not await self._model_bundles.bundle_ready(bundle_id):
+                return None, None, f"Модели комплекта {bundle_id} не проверены."
         if not await self._comfy.health():
             return None, None, "ComfyUI недоступен."
         try:

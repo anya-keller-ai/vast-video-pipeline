@@ -87,6 +87,70 @@ async function mockRealApi(page: Page): Promise<unknown[]> {
     return requests
 }
 
+async function installModelBundleDownloadMock(page: Page): Promise<string[]> {
+    const downloads: string[] = []
+    const freeDiskBytes = 1_000_000_000_000
+    const assetsById = new Map(modelManifest.models.map((asset) => [asset.id, asset]))
+    const bundles = modelManifest.bundles.map((bundle) => {
+        const assets = bundle.assets.flatMap((assetId) => {
+            const asset = assetsById.get(assetId)
+            if (asset === undefined) return []
+            const shared = modelManifest.bundles.some((other) => other.id !== bundle.id
+                && other.assets.some((otherAssetId) => assetsById.get(otherAssetId)?.target === asset.target))
+            return [{ ...asset, format: asset.format ?? 'unknown', status: 'waiting', progress: 0,
+                downloadedBytes: 0, storageBytes: 0, error: null, shared }]
+        })
+        const totalBytes = assets.reduce((total, asset) => total + asset.bytes, 0)
+        return {
+            ...bundle, enabled: bundle.enabled ?? true, blockedReason: bundle.blocked_reason ?? null,
+            executionEnabled: bundle.execution_enabled ?? true,
+            executionBlockedReason: bundle.execution_blocked_reason ?? null,
+            phase: 'waiting', assets, totalBytes, readyBytes: 0, pendingBytes: totalBytes,
+            downloadProgress: 0, freeDiskBytes, diskRequiredBytes: totalBytes,
+            diskSufficient: true, canDownload: true, canDelete: false,
+            deleteBlockedReason: null, currentMessage: null, error: null,
+        }
+    })
+    const snapshot = {
+        bundles,
+        activeDownloadBundleId: null,
+        freeDiskBytes,
+        minimumFreeBytes: 20 * 1024 ** 3,
+    }
+    await page.route('**/api/**', async (route) => {
+        const path = new URL(route.request().url()).pathname
+        if (path === '/api/config') {
+            await route.fulfill({ json: { realConnection: true } })
+        } else if (path === '/api/model-bundles') {
+            await route.fulfill({ json: snapshot })
+        } else if (path.startsWith('/api/model-bundles/') && route.request().method() === 'POST') {
+            downloads.push(`${route.request().method()} ${path}`)
+            const bundleId = path.split('/').at(-2)
+            const bundle = bundles.find((item) => item.id === bundleId)
+            await route.fulfill({ status: 202, json: bundle ?? {} })
+        } else if (path === '/api/context-loop/readiness') {
+            await route.fulfill({ json: {
+                ready: false,
+                message: 'Test readiness only.',
+                missingNodes: [],
+                missingModels: [],
+            } })
+        } else if (path === '/api/open-h3/readiness') {
+            await route.fulfill({ json: {
+                ready: false,
+                message: 'Test readiness only.',
+                missingNodes: [],
+                missingModels: [],
+                schemaIssues: [],
+                licenseIssues: [],
+            } })
+        } else {
+            await route.abort()
+        }
+    })
+    return downloads
+}
+
 async function expectRealOutput(page: Page, mode: 'generation' | 'upscale'): Promise<void> {
     await expect(page.getByLabel('Результат ComfyUI')).toBeVisible()
     await expect.poll(() => page.evaluate<number>('document.querySelector(".output-preview__video")?.readyState ?? 0')).toBeGreaterThanOrEqual(1)
@@ -96,6 +160,28 @@ async function expectRealOutput(page: Page, mode: 'generation' | 'upscale'): Pro
     await page.getByRole('link', { name: 'Скачать видео' }).click()
     expect((await download).suggestedFilename()).toBe('mocked-model-result.webm')
 }
+
+test('downloads only the explicitly selected Context Loop and H3 route bundles', async ({ page }) => {
+    const downloads = await installModelBundleDownloadMock(page)
+    await page.goto('/')
+    await page.getByRole('tab', { name: 'Context Loop', exact: true }).click()
+    await page.locator('#context-loop-workflow').selectOption('ref2v_masked_video_inpaint')
+    await expect(page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })).toBeVisible()
+    expect(downloads).toEqual([])
+    await page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })
+        .getByRole('button', { name: 'Загрузить этот комплект' }).click()
+    await expect.poll(() => downloads.length).toBe(1)
+    expect(downloads[0]).toBe('POST /api/model-bundles/context_loop_ref2v_masked_video_inpaint/download')
+
+    await page.getByRole('tab', { name: 'H3 Regenerate', exact: true }).click()
+    await page.getByRole('radio', { name: /Open-H3 IC.*2560×1440/ }).check()
+    await expect(page.getByRole('region', { name: 'Комплект H3 Regenerate · Open-H3 IC 2K / 4K' })).toBeVisible()
+    expect(downloads).toHaveLength(1)
+    await page.getByRole('region', { name: 'Комплект H3 Regenerate · Open-H3 IC 2K / 4K' })
+        .getByRole('button', { name: 'Загрузить этот комплект' }).click()
+    await expect.poll(() => downloads.length).toBe(2)
+    expect(downloads[1]).toBe('POST /api/model-bundles/open_h3_ic/download')
+})
 
 test('shows current model download speed and ETA from recent bundle snapshots', async ({ page }) => {
     const bundleId = 'pika_h3_flex_ref2va'

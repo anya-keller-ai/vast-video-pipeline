@@ -201,6 +201,11 @@ class ModelManifestTests(unittest.TestCase):
                 "realesrgan_x2plus",
                 "realesrgan_animevideo_v3",
                 "frame_interpolation",
+                "context_loop_masked_video_inpaint",
+                "context_loop_ref2v_masked_video_inpaint",
+                "nvidia_regenerate_2k",
+                "open_h3_ic",
+                "open_h3_latent_upscale_2k_to_4k",
             },
         )
         self.assertTrue(

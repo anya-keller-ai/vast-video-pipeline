@@ -33,7 +33,7 @@
         "Node name for S&R": "UNETLoader"
       },
       "widgets_values": [
-        "H3\\minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
         "default"
       ],
       "color": "#432",
@@ -79,9 +79,9 @@
         "Node name for S&R": "OpenH3RegenLora"
       },
       "widgets_values": [
-        "H3\\Open-H3-Regenerate-2K\\open_h3_regenerate_2k_lora.safetensors",
-        "H3\\Open-H3-Regenerate-2K\\sharp_curve_branches.safetensors",
-        "H3\\minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "open_h3_regenerate_2k_lora.safetensors",
+        "sharp_curve_branches.safetensors",
+        "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
         1.0,
         1.0,
         "bf16"
@@ -118,7 +118,7 @@
         "Node name for S&R": "CLIPLoader"
       },
       "widgets_values": [
-        "H3\\qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
         "minimax",
         "default"
       ],
@@ -790,7 +790,7 @@
         "Node name for S&R": "OpenH3RegenFastVAEDecode"
       },
       "widgets_values": [
-        "H3\\fast_h3_vae_noncausal_24l.safetensors",
+        "fast_h3_vae_noncausal_24l.safetensors",
         false
       ]
     },

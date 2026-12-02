@@ -129,6 +129,19 @@ def route_spec(route: str) -> OpenH3RouteSpec:
     return ROUTES[cast(OpenH3Route, route)]
 
 
+ROUTE_BUNDLE_IDS: dict[OpenH3Route, str] = {
+    "nvidia_regenerate_2k": "nvidia_regenerate_2k",
+    "open_h3_ic_2k": "open_h3_ic",
+    "open_h3_ic_4k": "open_h3_ic",
+    "latent_upscale_2k_to_4k": "open_h3_latent_upscale_2k_to_4k",
+}
+
+
+def route_bundle_id(route: str) -> str:
+    _ = route_spec(route)
+    return ROUTE_BUNDLE_IDS[cast(OpenH3Route, route)]
+
+
 def open_h3_workflow_path(route: str) -> Path:
     spec = route_spec(route)
     return Path(__file__).resolve().parents[2] / "workflows" / spec.workflow_file
@@ -499,7 +512,10 @@ def _widget_names(node_info: Mapping[str, object]) -> list[str]:
 def _is_widget_spec(value: object) -> bool:
     if not isinstance(value, list) or not value:
         return False
-    return value[0] in {
+    head = value[0]
+    if not isinstance(head, str):
+        return False
+    return head in {
         "INT",
         "FLOAT",
         "STRING",
