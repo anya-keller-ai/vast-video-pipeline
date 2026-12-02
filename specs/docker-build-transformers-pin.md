@@ -23,10 +23,15 @@
 - После реализации создать отдельный fix commit и push в `main`; Docker Hub публиковать только после успешного GitHub Actions quality и container build.
 - Не переключать Vast template/container, не выполнять live deploy, ComfyUI restart или GPU inference.
 
+## Результат проверки
+
+- GitHub Actions push run `46853940031` для commit `75546933a698e3ca2ef8fda49f81fd0cbca06cff` прошёл quality и container build; в build log подтверждены `transformers 5.24.1`, `huggingface_hub 1.32.0` и `No broken requirements found` после ComfyUI и FlashVSR установок.
+- Workflow dispatch run `46855231595` завершился успешно и опубликовал `anyakeller/vast-video-pipeline:latest` и `anyakeller/vast-video-pipeline:sha-7554693`, digest `sha256:73df7d2b6697204f96497b274090e89a46e5d4b0fa084a37bfe608bcdc64d55a`.
+
 ## Критерии приёмки
 
-- [ ] Сборка разрешает `transformers==5.24.1` и `huggingface_hub==1.32.0`.
-- [ ] `pip check` проходит после установки ComfyUI и FlashVSR requirements без dependency conflicts.
-- [ ] GitHub Actions quality и container jobs проходят для fix commit.
-- [ ] Только после успешного CI workflow dispatch с `publish=true` публикует теги `latest` и `sha-<fix-commit>`; digest проверен.
-- [ ] Vast-инстанс, модели и GPU не затронуты.
+- [x] Сборка разрешает `transformers==5.24.1` и `huggingface_hub==1.32.0`.
+- [x] `pip check` проходит после установки ComfyUI и FlashVSR requirements без dependency conflicts.
+- [x] GitHub Actions quality и container jobs проходят для fix commit.
+- [x] Только после успешного CI workflow dispatch с `publish=true` публикует теги `latest` и `sha-<fix-commit>`; digest проверен.
+- [x] Vast-инстанс, модели и GPU не затронуты.
