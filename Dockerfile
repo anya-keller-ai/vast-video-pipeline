@@ -14,6 +14,7 @@ ARG VIDEO_HELPER_COMMIT=4d907bee61e92c2e65af3bd6383a4e4d356126d1
 ARG FLASHVSR_PLUS_COMMIT=23fef7c3bf91f0b748d2a7a6163963213ed0dce8
 ARG H3_CONTEXT_LOOP_COMMIT=43afeffcc570beb5f7382593e79e4b211c7e02f6
 ARG H3_MULTIREF_COMMIT=361624fb406b63eb6694442eac6c895fc1533a70
+ARG LATENT_UPSCALER_COMMIT=f34cadb19f10fee7e36091b690cac39b4eb40573
 ARG HUGGINGFACE_HUB_VERSION=1.32.0
 ARG TRANSFORMERS_VERSION=5.24.1
 ARG PYDANTIC_VERSION=2.12.5
@@ -73,7 +74,8 @@ RUN set -eux; \
     clone_at https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite.git "$VIDEO_HELPER_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-VideoHelperSuite; \
     clone_at https://github.com/kkget/ComfyUI-FlashVSR_Plus.git "$FLASHVSR_PLUS_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-FlashVSR_Plus; \
     clone_at https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef.git "$H3_MULTIREF_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-H3-Motion-Context-MultiRef; \
-    clone_at https://github.com/ethanfel/ComfyUI-MiniMaxH3-Context-Loop.git "$H3_CONTEXT_LOOP_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-MiniMaxH3-Context-Loop
+    clone_at https://github.com/ethanfel/ComfyUI-MiniMaxH3-Context-Loop.git "$H3_CONTEXT_LOOP_COMMIT" /opt/ComfyUI/custom_nodes/ComfyUI-MiniMaxH3-Context-Loop; \
+    clone_at https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler.git "$LATENT_UPSCALER_COMMIT" /opt/ComfyUI/custom_nodes/Comfyui_Minimax_h3_latent_Upscaler
 
 RUN python -m pip install --no-cache-dir \
         -r /opt/ComfyUI/requirements.txt \
