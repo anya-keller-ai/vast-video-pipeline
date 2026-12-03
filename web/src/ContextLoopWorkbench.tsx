@@ -3,8 +3,11 @@ import type { JSX } from 'solid-js'
 import {
     cancelRealJob,
     getContextLoopReadiness,
+    getRealJob,
+    resumeRealJob,
     runRealContextLoop,
 } from './real-connection'
+import { downloadVerified } from './parallel-download'
 import type {
     ContextLoopReadiness,
     ContextLoopWorkflow,
@@ -27,6 +30,28 @@ const WORKFLOW_OPTIONS: readonly { value: ContextLoopWorkflow; label: string }[]
     { value: 'masked_video_inpaint', label: 'Masked Video Inpaint' },
     { value: 'ref2v_masked_video_inpaint', label: 'Ref2V Masked Video Inpaint' },
 ]
+
+const JOB_STORAGE_KEY = 'context-loop.job-id'
+
+function storedJobId(): string | null {
+    try {
+        return window.localStorage.getItem(JOB_STORAGE_KEY)
+    } catch {
+        return null
+    }
+}
+
+function rememberJobId(jobId: string | null): void {
+    try {
+        if (jobId === null) {
+            window.localStorage.removeItem(JOB_STORAGE_KEY)
+        } else {
+            window.localStorage.setItem(JOB_STORAGE_KEY, jobId)
+        }
+    } catch {
+        // localStorage can be unavailable; recovery is then simply skipped.
+    }
+}
 
 function isAbortError(error: unknown): boolean {
     return error instanceof DOMException && error.name === 'AbortError'
@@ -70,6 +95,7 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
     const [referenceError, setReferenceError] = createSignal<string | null>(null)
     const [job, setJob] = createSignal<RealJobProgress | null>(null)
     const [cancelPending, setCancelPending] = createSignal(false)
+    const [downloadError, setDownloadError] = createSignal<string | null>(null)
     let readinessController: AbortController | null = null
     let jobController: AbortController | null = null
 
@@ -115,6 +141,31 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
         if (props.active && props.realConnection) {
             void refreshReadiness(workflow())
         }
+
+        createEffect(() => {
+            if (!props.active || !props.realConnection || jobController !== null) return
+            const jobId = storedJobId()
+            if (jobId === null) return
+            const controller = new AbortController()
+            jobController = controller
+            void getRealJob(jobId, controller.signal)
+                .then((progress) => {
+                    setJob(progress)
+                    if (progress.status === 'queued' || progress.status === 'running') {
+                        return resumeRealJob(progress, setJob, controller.signal).then((final) => setJob(final))
+                    }
+                    return undefined
+                })
+                .catch((error: unknown) => {
+                    if (!isAbortError(error)) {
+                        rememberJobId(null)
+                        setJob(null)
+                    }
+                })
+                .finally(() => {
+                    if (jobController === controller) jobController = null
+                })
+        })
     })
 
     onCleanup(() => {
@@ -136,6 +187,22 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
         setJob(null)
     }
 
+    const saveVerifiedResult = async (url: string | null, filename: string) => {
+        if (url === null) return
+        setDownloadError(null)
+        try {
+            const { blob } = await downloadVerified(url)
+            const objectUrl = URL.createObjectURL(blob)
+            const anchor = document.createElement('a')
+            anchor.href = objectUrl
+            anchor.download = filename
+            anchor.click()
+            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
+        } catch (error: unknown) {
+            setDownloadError(error instanceof Error ? error.message : 'Не удалось скачать результат.')
+        }
+    }
+
     const start = () => {
         const source = sourceVideo()
         const mask = maskVideo()
@@ -145,6 +212,7 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
         jobController = controller
         setCancelPending(false)
         setJob(createProgress('uploading', 'Подготавливаю передачу файлов.'))
+        rememberJobId(null)
         void runRealContextLoop({
             workflow: workflow(),
             sourceVideo: source,
@@ -415,7 +483,10 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
                                 </Show>
                                 <Show when={current().resultUrl !== null}>
                                     <video class="context-loop-result" controls preload="metadata" src={current().resultUrl ?? undefined} aria-label="Результат Context Loop" />
-                                    <a class="context-loop-download" href={current().resultUrl ?? undefined} download={current().filename}>Скачать {current().filename}</a>
+                                    <button type="button" class="context-loop-download" onClick={() => void saveVerifiedResult(current().resultUrl, current().filename)}>Скачать {current().filename}</button>
+                                    <Show when={downloadError()}>
+                                        {(message) => <p class="context-loop-message context-loop-message--error" role="alert">{message()}</p>}
+                                    </Show>
                                 </Show>
                             </div>
                         )}

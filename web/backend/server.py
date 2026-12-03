@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -16,6 +17,7 @@ from .jobs import JobManager, JobNotReadyError, JobRequestError
 from .model_bundles import ModelBundleError, ModelBundleManager
 from .open_h3 import open_h3_workflow_path
 from .readiness import ReadinessManager
+from .result_integrity import integrity_headers
 from .uploads import UPLOAD_CHUNK_BYTES, InsufficientStorageError, UploadStore
 from .workflows import (
     H3_DEFAULT_RESOLUTION,
@@ -479,6 +481,9 @@ async def get_job(request: web.Request) -> web.Response:
 async def get_output(request: web.Request) -> web.StreamResponse:
     require_real(request)
     result, filename = request.app[JOBS_KEY].get_output(request.match_info["job_id"])
+    integrity = await asyncio.to_thread(
+        integrity_headers, request.app[SETTINGS_KEY].output_root, result
+    )
     upstream = await request.app[COMFY_KEY].open_video(
         result, request.headers.get("Range")
     )
@@ -494,6 +499,7 @@ async def get_output(request: web.Request) -> web.StreamResponse:
             if key in upstream.headers
         }
         headers["Content-Disposition"] = f'inline; filename="{filename}"'
+        headers.update(integrity)
         response = web.StreamResponse(status=upstream.status, headers=headers)
         _ = await response.prepare(request)
         async for chunk in upstream.content.iter_chunked(UPLOAD_CHUNK_BYTES):

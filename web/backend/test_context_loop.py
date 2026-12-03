@@ -230,3 +230,43 @@ class ReviewNodeTests(unittest.TestCase):
         _disable_interactive_review(graph)
         self.assertEqual(graph["27"]["inputs"]["enabled"], False)
         self.assertEqual(graph["20"]["inputs"], {})
+
+
+class FrameSizeTests(unittest.TestCase):
+    def test_plan_nodes_take_source_frame_size(self) -> None:
+        from .context_loop import WorkflowNode, _apply_frame_size
+
+        graph: dict[str, WorkflowNode] = {
+            "23": {
+                "class_type": "MiniMaxH3ChainPlanModern",
+                "inputs": {"width": 960, "height": 544},
+            },
+            "24": {
+                "class_type": "MiniMaxH3ChainPlanStudio",
+                "inputs": {"width": 960, "height": 544},
+            },
+            "7": {"class_type": "MiniMaxH3ChainCurrent", "inputs": {}},
+        }
+        _apply_frame_size(graph, 1344, 768)
+        self.assertEqual(graph["23"]["inputs"]["width"], 1344)
+        self.assertEqual(graph["24"]["inputs"]["height"], 768)
+        self.assertEqual(graph["7"]["inputs"], {})
+
+    def test_rejects_size_not_on_h3_grid(self) -> None:
+        from .context_loop import (
+            ContextLoopWorkflowError,
+            WorkflowNode,
+            _apply_frame_size,
+        )
+
+        graph: dict[str, WorkflowNode] = {
+            "23": {
+                "class_type": "MiniMaxH3ChainPlanModern",
+                "inputs": {"width": 960, "height": 544},
+            },
+        }
+        with self.assertRaises(ContextLoopWorkflowError):
+            _apply_frame_size(graph, 1350, 768)
+        with self.assertRaises(ContextLoopWorkflowError):
+            _apply_frame_size(graph, 1344, 0)
+        self.assertEqual(graph["23"]["inputs"]["width"], 960)

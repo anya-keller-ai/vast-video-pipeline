@@ -493,6 +493,18 @@ async function monitorRealJob(
     return job
 }
 
+export async function getRealJob(jobId: string, signal: AbortSignal): Promise<RealJobProgress> {
+    return parseJob(await requestJson(`/api/jobs/${encodeURIComponent(jobId)}`, signal))
+}
+
+export function resumeRealJob(
+    job: RealJobProgress,
+    onUpdate: (progress: RealJobProgress) => void,
+    signal: AbortSignal,
+): Promise<RealJobProgress> {
+    return monitorRealJob(job, onUpdate, signal)
+}
+
 function isStringArray(value: unknown): value is string[] {
     return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }

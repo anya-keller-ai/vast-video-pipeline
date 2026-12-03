@@ -565,6 +565,8 @@ class JobManager:
                     canonical_frame_count(source_frames, source_metadata.frame_rate),
                     run_name,
                     reference.filename if reference is not None else None,
+                    frame_width=source_metadata.width,
+                    frame_height=source_metadata.height,
                 )
             except ContextLoopWorkflowError as error:
                 raise JobRequestError(str(error)) from error

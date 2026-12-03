@@ -231,6 +231,8 @@ def build_context_loop_prompt(
     run_name: str,
     reference_filename: str | None = None,
     seed: int | None = None,
+    frame_width: int | None = None,
+    frame_height: int | None = None,
 ) -> ComfyPrompt:
     normalized_prompt = prompt_text.strip()
     if not normalized_prompt:
@@ -321,7 +323,28 @@ def build_context_loop_prompt(
         if node["class_type"] == "MiniMaxH3ChainAssemble":
             node["inputs"]["run_name"] = run_name
     _disable_interactive_review(graph)
+    if frame_width is not None and frame_height is not None:
+        _apply_frame_size(graph, frame_width, frame_height)
     return graph
+
+
+PLAN_NODE_CLASSES = frozenset({"MiniMaxH3ChainPlanModern", "MiniMaxH3ChainPlanStudio"})
+H3_GRID_MULTIPLE = 32
+
+
+def _apply_frame_size(
+    graph: Mapping[str, WorkflowNode], width: int, height: int
+) -> None:
+    for value, label in ((width, "ширина"), (height, "высота")):
+        if value <= 0 or value % H3_GRID_MULTIPLE != 0:
+            raise ContextLoopWorkflowError(
+                f"Размер кадра Context Loop ({label} {value}) должен быть "
+                f"положительным и кратным {H3_GRID_MULTIPLE}."
+            )
+    for node in graph.values():
+        if node["class_type"] in PLAN_NODE_CLASSES:
+            node["inputs"]["width"] = width
+            node["inputs"]["height"] = height
 
 
 def _disable_interactive_review(graph: Mapping[str, WorkflowNode]) -> None:
