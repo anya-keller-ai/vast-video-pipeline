@@ -107,62 +107,106 @@ if [[ "$available_kb" -lt "$required_kb" ]]; then
 	exit 1
 fi
 
-for entry in "${entries[@]}"; do
+# Downloads, size-checks and SHA-256-verifies one manifest entry, then moves it into place.
+process_model() {
+	local entry=$1
+	local model_id repository revision source target expected_bytes expected_sha256 download_url
 	IFS=$'\t' read -r model_id repository revision source target expected_bytes expected_sha256 download_url <<<"$entry"
-	destination="$model_root/$target"
-	staging_path="$bundle_staging_root/$source"
-	staging_dir=$(dirname "$staging_path")
-	mkdir -p "$staging_dir" "$(dirname "$destination")"
+	local destination="$model_root/$target"
+	local staging_path="$bundle_staging_root/$source"
+	mkdir -p "$(dirname "$staging_path")" "$(dirname "$destination")"
 
 	if [[ -L "$destination" ]]; then
 		echo "ERROR: model target is a symbolic link; remove it manually: $destination" >&2
-		exit 1
+		return 1
 	fi
 	if [[ -e "$destination" ]]; then
 		if [[ ! -f "$destination" ]] || [[ $(stat -c '%s' "$destination") -ne "$expected_bytes" ]]; then
 			echo "ERROR: model target exists with an invalid size; remove it manually: $destination" >&2
-			exit 1
+			return 1
 		fi
 		echo "VERIFY $model_id"
-		actual_sha256=$(sha256sum "$destination" | awk '{ print $1 }')
-		if [[ "$actual_sha256" == "$expected_sha256" ]]; then
+		local existing_sha256
+		existing_sha256=$(sha256sum "$destination" | awk '{ print $1 }')
+		if [[ "$existing_sha256" == "$expected_sha256" ]]; then
 			echo "OK   $model_id"
-			continue
+			return 0
 		fi
 		echo "ERROR: model target has an invalid checksum; remove it manually: $destination" >&2
-		exit 1
+		return 1
 	fi
 
 	echo "GET  $model_id"
 	if [[ -n "$download_url" ]]; then
-		curl --fail --location --retry 3 --retry-delay 5 --output "$staging_path" "$download_url"
+		curl --fail --location --retry 3 --retry-delay 5 --output "$staging_path" "$download_url" || return 1
 	else
 		hf download "$repository" "$source" \
 			--revision "$revision" \
-			--local-dir "$bundle_staging_root"
+			--local-dir "$bundle_staging_root" || return 1
 	fi
 
 	if [[ ! -f "$staging_path" ]]; then
 		echo "ERROR: download did not produce $staging_path" >&2
-		exit 1
+		return 1
 	fi
+	local actual_bytes
 	actual_bytes=$(stat -c '%s' "$staging_path")
 	if [[ "$actual_bytes" -ne "$expected_bytes" ]]; then
 		echo "ERROR: byte count mismatch for $model_id: $actual_bytes != $expected_bytes" >&2
-		exit 1
+		return 1
 	fi
 	echo "VERIFY $model_id"
+	local actual_sha256
 	actual_sha256=$(sha256sum "$staging_path" | awk '{ print $1 }')
 	if [[ "$actual_sha256" != "$expected_sha256" ]]; then
 		echo "ERROR: checksum mismatch for $model_id; partial/staged file is preserved" >&2
-		exit 1
+		return 1
 	fi
 	if [[ -e "$destination" || -L "$destination" ]]; then
 		echo "ERROR: model target appeared during download; preserving staged file: $destination" >&2
-		exit 1
+		return 1
 	fi
-	mv "$staging_path" "$destination"
+	mv "$staging_path" "$destination" || return 1
 	echo "DONE $model_id"
+}
+
+max_jobs=${MODEL_DOWNLOAD_JOBS:-3}
+if ! [[ "$max_jobs" =~ ^[1-9][0-9]*$ ]]; then
+	echo "ERROR: MODEL_DOWNLOAD_JOBS must be a positive integer: $max_jobs" >&2
+	exit 2
+fi
+if ((max_jobs > 1)); then
+	# Interleaved hf progress bars from several files cannot be attributed to a file.
+	export HF_HUB_DISABLE_PROGRESS_BARS=1
+fi
+
+running=0
+failed=0
+for entry in "${entries[@]}"; do
+	if ((failed)); then
+		break
+	fi
+	if ((running >= max_jobs)); then
+		if ! wait -n; then
+			failed=1
+		fi
+		running=$((running - 1))
+		if ((failed)); then
+			break
+		fi
+	fi
+	process_model "$entry" &
+	running=$((running + 1))
+done
+while ((running > 0)); do
+	if ! wait -n; then
+		failed=1
+	fi
+	running=$((running - 1))
 done
 
+if ((failed)); then
+	echo "ERROR: model bundle preparation failed; partial and staged files are preserved." >&2
+	exit 1
+fi
 echo "Selected model bundle is ready in $model_root."

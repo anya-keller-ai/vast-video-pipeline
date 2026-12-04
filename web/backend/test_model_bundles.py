@@ -159,6 +159,39 @@ class ModelBundleManagerTests(unittest.IsolatedAsyncioTestCase):
 
         await asyncio.wait_for(wait_until_invalid(), timeout=2)
 
+    async def test_parallel_assets_keep_separate_statuses(self) -> None:
+        manager = self.context.manager
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def parallel_download(bundle: ModelBundleSpec) -> None:
+            manager._consume_output(  # pyright: ignore[reportPrivateUsage]
+                "GET  shared_asset\nGET  private_asset\nVERIFY private_asset\n"
+            )
+            _ = started.set()
+            _ = await release.wait()
+
+        context = self.context
+        context.manager = ModelBundleManager(
+            context.settings, download_runner=parallel_download
+        )
+        manager = context.manager
+        _ = await manager.start_download("first")
+        _ = await asyncio.wait_for(started.wait(), timeout=2)
+
+        snapshot = await manager.snapshot()
+        bundle = next(item for item in snapshot["bundles"] if item["id"] == "first")
+        statuses = {asset["id"]: asset["status"] for asset in bundle["assets"]}
+        self.assertEqual(statuses["shared_asset"], "downloading")
+        self.assertEqual(statuses["private_asset"], "verifying")
+        self.assertEqual(bundle["phase"], "downloading")
+
+        manager._consume_output("DONE shared_asset\n")  # pyright: ignore[reportPrivateUsage]
+        snapshot = await manager.snapshot()
+        bundle = next(item for item in snapshot["bundles"] if item["id"] == "first")
+        self.assertEqual(bundle["phase"], "verifying")
+        _ = release.set()
+
     async def test_delete_is_blocked_while_bundle_is_in_use(self) -> None:
         manager = self.context.manager
         manager.mark_in_use("first")

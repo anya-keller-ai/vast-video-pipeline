@@ -15,6 +15,7 @@ from .models import ModelBundleSpec, ModelSpec, check_model, load_model_registry
 
 BundlePhase = Literal["waiting", "downloading", "verifying", "ready", "error"]
 AssetPhase = Literal["waiting", "downloading", "verifying", "ready", "invalid"]
+ActivePhase = Literal["downloading", "verifying"]
 
 
 class AssetSnapshot(TypedDict):
@@ -97,9 +98,8 @@ class ModelBundleManager:
             bundle.id: bundle for bundle in registry.bundles
         }
         self._active_bundle_id: str | None = None
-        self._current_asset_id: str | None = None
-        self._current_progress: int = 0
-        self._current_phase: Literal["downloading", "verifying"] = "downloading"
+        self._active_assets: dict[str, ActivePhase] = {}
+        self._single_asset_progress: int = 0
         self._current_message: str | None = None
         self._error: str | None = None
         self._error_bundle_id: str | None = None
@@ -192,9 +192,8 @@ class ModelBundleManager:
             raise ModelBundleError(message)
 
         self._active_bundle_id = bundle_id
-        self._current_asset_id = None
-        self._current_progress = 0
-        self._current_phase = "downloading"
+        self._active_assets = {}
+        self._single_asset_progress = 0
         self._current_message = "Запускаю загрузку выбранного комплекта."
         self._error = None
         self._error_bundle_id = None
@@ -222,7 +221,7 @@ class ModelBundleManager:
         self._active_bundle_id = None
         self._process = None
         self._download_task = None
-        self._current_asset_id = None
+        self._active_assets = {}
         self._current_message = "Загрузка остановлена; частичные файлы сохранены."
         self._error = None
         self._error_bundle_id = None
@@ -379,7 +378,12 @@ class ModelBundleManager:
         if not bundle.enabled:
             phase: BundlePhase = "error"
         elif self._active_bundle_id == bundle.id:
-            phase = "verifying" if self._current_phase == "verifying" else "downloading"
+            phase = (
+                "verifying"
+                if self._active_assets
+                and all(value == "verifying" for value in self._active_assets.values())
+                else "downloading"
+            )
         elif self._error is not None and self._error_bundle_id == bundle.id:
             phase = "error"
         elif all_ready:
@@ -480,12 +484,20 @@ class ModelBundleManager:
                     downloaded_bytes = asset.bytes
                     error = None
 
-        if self._active_bundle_id == bundle.id and self._current_asset_id == asset.id:
-            status = self._current_phase
-            downloaded_bytes = max(
-                downloaded_bytes,
-                round(asset.bytes * self._current_progress / 100),
-            )
+        active_phase = (
+            self._active_assets.get(asset.id)
+            if self._active_bundle_id == bundle.id
+            else None
+        )
+        if active_phase is not None:
+            status = active_phase
+            if active_phase == "verifying":
+                downloaded_bytes = asset.bytes
+            elif len(self._active_assets) == 1:
+                downloaded_bytes = max(
+                    downloaded_bytes,
+                    round(asset.bytes * self._single_asset_progress / 100),
+                )
             error = None
         return {
             "id": asset.id,
@@ -576,7 +588,7 @@ class ModelBundleManager:
         finally:
             self._process = None
             self._active_bundle_id = None
-            self._current_asset_id = None
+            self._active_assets = {}
             self._download_task = None
 
     def _consume_output(self, chunk: str, flush: bool = False) -> None:
@@ -594,33 +606,34 @@ class ModelBundleManager:
         if match is not None:
             asset_id = match.group(1)
             if line.startswith("GET "):
-                self._current_asset_id = asset_id
-                self._current_phase = "downloading"
-                self._current_progress = 0
+                self._active_assets[asset_id] = "downloading"
+                self._single_asset_progress = 0
                 self._current_message = f"Загружается {self._asset_filename(asset_id)}."
             elif line.startswith("VERIFY "):
-                self._current_asset_id = asset_id
-                self._current_phase = "verifying"
-                self._current_progress = 100
+                self._active_assets[asset_id] = "verifying"
                 self._current_message = (
                     f"Проверяю SHA-256: {self._asset_filename(asset_id)}."
                 )
             elif line.startswith(("DONE ", "OK ")):
-                self._current_asset_id = None
-                self._current_progress = 100
+                _ = self._active_assets.pop(asset_id, None)
                 self._current_message = f"Проверен: {self._asset_filename(asset_id)}."
                 asset = self._assets.get(asset_id)
                 if asset is not None:
                     self._cache_verified_asset(asset)
             return
-        if self._current_asset_id is not None:
+        downloading = [
+            asset_id
+            for asset_id, value in self._active_assets.items()
+            if value == "downloading"
+        ]
+        if len(self._active_assets) == 1 and len(downloading) == 1:
             progress_match = re.search(r"(?<!\d)(\d{1,3}(?:\.\d+)?)%", line)
             if progress_match is not None:
-                self._current_progress = min(
+                self._single_asset_progress = min(
                     99, max(0, round(float(progress_match.group(1))))
                 )
                 self._current_message = (
-                    f"Загружается {self._asset_filename(self._current_asset_id)}."
+                    f"Загружается {self._asset_filename(downloading[0])}."
                 )
 
     def _cache_verified_asset(self, asset: ModelSpec) -> None:
