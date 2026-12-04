@@ -499,7 +499,9 @@ class JobManager:
             raise JobNotReadyError(
                 preflight_error or "Не удалось проверить H3 workflow readiness."
             )
-        await self._require_ready("h3_base")
+        # Each route has its own model bundle; h3_base is not used by these graphs.
+        bundle_id = route_bundle_id(route)
+        await self._require_ready(bundle_id)
         await self._require_gpu_idle()
 
         uploaded: list[UploadedFile] = []
@@ -540,7 +542,7 @@ class JobManager:
                 workflow,
                 {source.id},
                 [],
-                "h3_base",
+                bundle_id,
             )
         except Exception:
             self._cleanup_inputs({file.id for file in uploaded}, [])
