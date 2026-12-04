@@ -425,21 +425,6 @@
             ]
         },
         {
-            "id": "h3_turbo",
-            "title": "MiniMax H3 · Turbo",
-            "assets": [
-                "h3_audio_vae",
-                "h3_video_vae",
-                "h3_diffusion_ref2v_int8",
-                "h3_text_encoder_int8",
-                "h3_ref2v_turbo"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "h3_ref2v_turbo"
-            ]
-        },
-        {
             "id": "seedvr2_upscale",
             "title": "SeedVR2 · 3B / 7B / 7B Sharp",
             "assets": [

@@ -1,6 +1,6 @@
 # Видеомастерская
 
-SolidJS + Tailwind CSS v4 + `tailwind-variants`. Девять вкладок: Pika H3 Flex (Ref2VA), SeedVR2, FlashVSR+ Turbo/Base, RealESRGAN x2plus/AnimeVideo-v3, Повышение FPS, Context Loop и H3 Regenerate. Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены; совместимые H3 API и model bundles сохранены. Отдельно доступны локальный mock и реальные поддержанные jobs.
+SolidJS + Tailwind CSS v4 + `tailwind-variants`, светлая тема. Девять инструментов в боковой навигации с ссылками `#<id>`: «Создание» (Pika H3 Flex), «Улучшение видео» (SeedVR2, FlashVSR+ Turbo/Base, RealESRGAN x2plus/AnimeVideo-v3, Повышение FPS) и «Перерисовка H3» (Context Loop, H3 Regenerate). Каждый инструмент: слева форма из нумерованных шагов и панель запуска с причиной блокировки, справа карточки «Модели» и «Результат». Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены вместе с режимом `mode=generation` и Turbo LoRA во фронтенде и backend и с комплектом `h3_turbo`. `ReadinessManager` (`/api/readiness/*`, запуск ComfyUI) и комплект `h3_base` остаются: их используют автозапуск, Context Loop и H3 Regenerate.
 
 ## Локальный mock
 
@@ -11,7 +11,7 @@ pnpm --dir web install
 pnpm --dir web dev
 ```
 
-Адрес: `http://127.0.0.1:4173`. Vite dev-server возвращает `realConnection: false` в `/api/config` и manifest-derived waiting states в `/api/model-bundles`; скачивание/удаление недоступны, модели и GPU не вызываются. Demo WebM создаётся в браузере после явного открытия mock-формы.
+Адрес: `http://127.0.0.1:4173`. Vite dev-server возвращает `realConnection: false` в `/api/config` и manifest-derived waiting states в `/api/model-bundles`; скачивание/удаление недоступны, модели и GPU не вызываются. Формы доступны сразу; демо-WebM для Pika и улучшения видео создаётся в браузере. В реальном режиме запуск блокируется, пока комплект моделей не готов; входы можно готовить заранее.
 
 ## Серверный режим
 
@@ -29,7 +29,7 @@ HTTP слушает только loopback. `/api/config` раскрывает т
 
 ## Реальные операции
 
-- Manifest содержит lock-listed assets и bundles для H3 Base/Turbo, Pika H3 Flex, SeedVR2, FlashVSR+, RealESRGAN, интерполяции, двух Context Loop workflows, NVIDIA Regenerate 2K, Open-H3 IC 2K/4K и latent upscale 2K→4K. H3 Base/Turbo bundles и API остаются для совместимости, но их вкладок в web-workbench нет. Context Loop и H3 Regenerate показывают bundle выбранного workflow/маршрута; общие файлы переиспользуются без копирования.
+- Manifest содержит lock-listed assets и bundles для H3 Base, Pika H3 Flex, SeedVR2, FlashVSR+, RealESRGAN, интерполяции, двух Context Loop workflows, NVIDIA Regenerate 2K, Open-H3 IC 2K/4K и latent upscale 2K→4K. `h3_base` — служебный комплект без своей вкладки: его требуют jobs Context Loop и H3 Regenerate. Asset Turbo LoRA и узлы H3 Turbo остаются для CLI-workflows в `workflows/`. Context Loop и H3 Regenerate показывают bundle выбранного workflow/маршрута; общие файлы переиспользуются без копирования.
 - Открытие страницы и переключение вкладок не запускают transfer. Только кнопка «Загрузить этот комплект» создаёт downloader; повторный клик не запускает параллельный процесс. Progress и active SHA verification опрашиваются только пока операция действительно активна.
 - `ready` означает точный размер и SHA-256 из manifest. Скачивание адресовано pinned repository revision и точным lock-listed paths; неизвестный формат не передаётся в loader.
 - Hugging Face Xet включён по умолчанию; `HF_XET_HIGH_PERFORMANCE=1` просит клиент эффективнее использовать доступные CPU/disk/network. Это не гарантирует скорость источника/CDN. `HF_HUB_DISABLE_XET=1` оставлен явным fallback; прогресс UI берётся из текущих байтов/CLI.
@@ -37,14 +37,22 @@ HTTP слушает только loopback. `/api/config` раскрывает т
 - Удаление доступно только вручную через кнопку с browser confirmation. Показаны конкретные removable targets/occupancy; общие targets сохраняются, активные checks/downloads/jobs блокируют удаление. Backend также требует пустую ComfyUI queue.
 - ComfyUI queue проверяется перед и непосредственно перед job submission. ComfyUI system stats должны сообщить положительную free VRAM; если очередь или VRAM неизвестны, workflow блокируется. Точные минимальные пороги VRAM по всем workflow пока не закреплены, поэтому positive-free check не гарантирует отсутствия OOM.
 - Отмена завершает только собственную process group. Hugging Face Hub может сохранять partials; управляй ими через ручное удаление bundle после завершения активной операции.
-- Совместимый backend API `mode=generation` для H3 Ref2V сохранён без вкладки: промт, до девяти изображений, одно reference-видео 2–15 секунд и ссылки `<Picture N>`/`<Video N>`. Видео нормализуется до 24 fps с аудио.
-- Для этого legacy API длительность 5–15 секунд округляется вверх по H3-сетке `17*k+5` при 24 fps; native output — до 362 кадров. Эти настройки не являются отдельной вкладкой.
-- Legacy H3 API сохраняет production 1344×768, переключателя разрешения и 2K пути нет; Turbo LoRA включается параметром запроса. В web UI доступна только Pika H3 Flex.
+- `POST /api/jobs` с `mode=generation` больше не поддерживается (400 `Unknown job mode.`). H3 Ref2V доступен через `mode=pika`: длительность 5–15 секунд округляется вверх по H3-сетке `17*k+5` при 24 fps (до 362 кадров), reference-видео 2–15 секунд нормализуется до 24 fps с аудио.
 - SeedVR2 Sharp 7B: ×2/×4 от короткой стороны входа. Сохраняются FPS и аудио; округление до чётного числа пикселей.
 - Процент GPU относится только к текущему узлу. Загрузка модели без измерений показывает статус, не выдуманный общий процент.
 - Preview и download получают сохранённый ComfyUI MP4 через backend; поддерживаются Range-запросы.
 - Потеря связи — ошибка, не успешное завершение. Входы ещё выполняющегося job сохраняются. Закрытие браузера не отменяет ComfyUI job.
 - Состояние задач хранится в памяти backend; после его перезапуска результаты остаются в ComfyUI output, но job IDs API не восстанавливаются.
+
+## Мастерская из Docker-образа
+
+Образ `anyakeller/vast-video-pipeline` содержит собранную мастерскую (`/opt/vast/web`). `scripts/start.sh` запускает ComfyUI и сразу мастерскую на `127.0.0.1:8080` (`REAL_CONNECTION=true`, лог `/workspace/workbench.log`). На Mac достаточно туннеля:
+
+```sh
+ssh -p <port> root@<host> -L 8080:localhost:8080
+```
+
+и открыть `http://localhost:8080`. Модели при старте не скачиваются. `WORKBENCH_AUTOSTART=0` отключает автозапуск. Перед ZIP-деплоем встроенный backend нужно остановить (PID в `/workspace/workbench.pid`), иначе порт 8080 занят.
 
 ## Подключение Vast
 
@@ -105,7 +113,7 @@ Backend направляет workflow только в loopback ComfyUI. Readines
 
 ## Статус workflow
 
-- H3 Ref2V и SeedVR2 Sharp 7B остаются backend API workflows; вкладок H3 Base/Turbo нет.
+- SeedVR2 Sharp 7B остаётся backend API workflow; режима H3 Base/Turbo нет.
 - Pika H3 Flex (Ref2VA): база H3 плюс LoRA `pika_h3_flex_ref2va_comfy_bf16`, 6 шагов, до 9 изображений и motion-video. Текущий manifest содержит `execution_enabled: true`; это конфигурация запуска, не подтверждение качества. GPU smoke в рамках этой задачи не выполняется.
 - LTX 2.5 и Wan 2.1 VACE удалены.
 
@@ -158,16 +166,16 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 
 ## Аудио-референсы (Pika UI и legacy H3 API)
 
-- В форме Pika есть блок «Аудио-референсы»: до 3 файлов WAV, MP3, FLAC, M4A, OGG или AAC с предпрослушиванием. Backend generation API также сохраняет поле `referenceAudioIds`. В промте файлы помечаются `<Audio 1>`…`<Audio 3>` (как `<Picture N>` и `<Video N>`).
+- В форме Pika есть блок «Аудио-референсы»: до 3 файлов WAV, MP3, FLAC, M4A, OGG или AAC с предпрослушиванием. В API это поле `referenceAudioIds` режима `pika`. В промте файлы помечаются `<Audio 1>`…`<Audio 3>` (как `<Picture N>` и `<Video N>`).
 - Файлы загружаются тем же `PUT /api/uploads/{id}` (тип `audio`), в запросе `POST /api/jobs` передаются как `referenceAudioIds`; граф добавляет `LoadAudio` (узлы 50–52) и подключает их к `MiniMaxH3ReferenceToVideo` через `ref_audios.ref_audio_N`. Звук референс-видео по-прежнему идёт отдельно (`ref_video_audios`).
 - Не проверено на GPU: влияние аудио-референса на результат и ограничения модели на длительность аудио (узел их не декларирует).
 
 ## Опорные кадры (Add Guide для Pika UI и legacy H3 API)
 
-- В web UI блок «Опорные кадры» доступен в Pika; backend API `generation` сохранён для совместимости. Лимит динамический: максимум равен числу кадров выбранной длительности (124–362 при 24 fps). Для каждой картинки задаётся уникальный кадр; форматы JPG, PNG, WebP. Аудио-якоря нет (озвучка задаётся целиком).
-- API: поле `guides` в `POST /api/jobs` (режимы `generation` и `pika`): `[{"imageId": "…", "frame": 0}]`. Логика в `web/backend/h3_guides.py`: для каждого якоря узел `MiniMaxH3AddGuide` (встроенный узел ComfyUI, с `5ba116a`; нужны `vae` и `latent` из `MiniMaxH3ReferenceToVideo`) цепочкой после кондиционирования референсов, выход последнего идёт в `BasicGuider`. Без якорей граф не меняется.
+- В web UI блок «Опорные кадры» доступен в Pika. Лимит динамический: максимум равен числу кадров выбранной длительности (124–362 при 24 fps). Для каждой картинки задаётся уникальный кадр; форматы JPG, PNG, WebP. Аудио-якоря нет (озвучка задаётся целиком).
+- API: поле `guides` в `POST /api/jobs` (режим `pika`): `[{"imageId": "…", "frame": 0}]`. Логика в `web/backend/h3_guides.py`: для каждого якоря узел `MiniMaxH3AddGuide` (встроенный узел ComfyUI, с `5ba116a`; нужны `vae` и `latent` из `MiniMaxH3ReferenceToVideo`) цепочкой после кондиционирования референсов, выход последнего идёт в `BasicGuider`. Без якорей граф не меняется.
 - Граф строит цепочку из одного `MiniMaxH3AddGuide` на каждый загруженный стоп-кадр; фиксированного лимита на 4 узла нет.
-- Не проверено на GPU и на живом ComfyUI (`/object_info`): работа узла с INT8-моделью, Turbo/Pika LoRA и референсами; сколько якорей модель держит без артефактов.
+- Не проверено на GPU и на живом ComfyUI (`/object_info`): работа узла с INT8-моделью, Pika LoRA и референсами; сколько якорей модель держит без артефактов.
 
 ## Context Loop upstream assets
 

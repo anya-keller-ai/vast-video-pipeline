@@ -21,8 +21,6 @@ from .result_integrity import integrity_headers
 from .uploads import UPLOAD_CHUNK_BYTES, InsufficientStorageError, UploadStore
 from .workflows import (
     H3_DEFAULT_RESOLUTION,
-    H3_MAX_GENERATION_SECONDS,
-    H3_MIN_GENERATION_SECONDS,
     H3_RESOLUTIONS,
 )
 
@@ -314,47 +312,6 @@ async def start_job(request: web.Request) -> web.Response:
             source_video_id,
             prompt,
             license_acknowledged,
-        )
-    elif mode == "generation":
-        prompt = payload.get("prompt")
-        images = payload.get("referenceImageIds", [])
-        video = payload.get("referenceVideoId")
-        duration_seconds = payload.get("durationSeconds")
-        turbo_lora = payload.get("turboLora")
-        audio_ids = _optional_id_list(payload, "referenceAudioIds")
-        resolution = _resolution(payload)
-        if not isinstance(prompt, str):
-            raise ValueError("Prompt must be a string.")
-        if not isinstance(images, list):
-            raise ValueError("Reference image ids must be an array.")
-        image_values = cast(list[object], images)
-        if not all(isinstance(value, str) for value in image_values):
-            raise ValueError("Reference image ids must be strings.")
-        if video is not None and not isinstance(video, str):
-            raise ValueError("Reference video id must be a string or null.")
-        if (
-            not isinstance(duration_seconds, (int, float))
-            or isinstance(duration_seconds, bool)
-            or not math.isfinite(duration_seconds)
-            or not H3_MIN_GENERATION_SECONDS
-            <= duration_seconds
-            <= H3_MAX_GENERATION_SECONDS
-        ):
-            duration_range = (
-                f"{H3_MIN_GENERATION_SECONDS:g}–{H3_MAX_GENERATION_SECONDS:.3f}"
-            )
-            raise ValueError(f"Generation duration must be {duration_range} seconds.")
-        if not isinstance(turbo_lora, bool):
-            raise ValueError("Turbo LoRA setting must be boolean.")
-        result = await manager.start_generation(
-            prompt,
-            cast(list[str], image_values),
-            video,
-            float(duration_seconds),
-            turbo_lora,
-            audio_ids,
-            resolution,
-            _guides(payload),
         )
     elif mode == "pika":
         prompt = payload.get("prompt")

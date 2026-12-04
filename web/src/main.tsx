@@ -1,4 +1,3 @@
-import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/geist'
 import '@fontsource/ibm-plex-mono/400.css'
 import { render } from 'solid-js/web'

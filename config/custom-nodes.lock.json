@@ -12,7 +12,6 @@
       ],
       "required_by": [
         "h3_base",
-        "h3_turbo",
         "pika_h3_flex_ref2va"
       ]
     },

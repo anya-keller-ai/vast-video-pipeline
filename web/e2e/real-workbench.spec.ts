@@ -3,6 +3,14 @@ import type { Page } from '@playwright/test'
 import modelManifest from '../../config/models.lock.json' with { type: 'json' }
 import { makePlayableWebM, PNG_FIXTURE } from './fixtures'
 
+function toolLink(page: Page, name: string) {
+    return page.getByRole('navigation', { name: 'Инструменты' }).getByRole('link', { name, exact: true })
+}
+
+function promptBox(page: Page) {
+    return page.getByRole('textbox', { name: 'Промт', exact: true })
+}
+
 async function mockRealApi(page: Page): Promise<unknown[]> {
     const video = await makePlayableWebM(page, 2_100)
     const requests: unknown[] = []
@@ -152,20 +160,21 @@ async function installModelBundleDownloadMock(page: Page): Promise<string[]> {
 }
 
 async function expectRealOutput(page: Page, mode: 'generation' | 'upscale'): Promise<void> {
-    await expect(page.getByLabel('Результат ComfyUI')).toBeVisible()
-    await expect.poll(() => page.evaluate<number>('document.querySelector(".output-preview__video")?.readyState ?? 0')).toBeGreaterThanOrEqual(1)
-    const progressLabel = mode === 'generation' ? 'Прогресс генерации' : 'Прогресс upscale'
-    await expect(page.getByRole('complementary', { name: progressLabel }).getByText('Реальная ComfyUI job на Vast', { exact: true })).toBeVisible()
+    const result = page.getByRole('region', { name: mode === 'generation' ? 'Результат генерации' : 'Результат обработки' })
+    const video = result.getByLabel('Результат ComfyUI')
+    await expect(video).toBeVisible()
+    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(1)
+    await expect(result.getByText('Результат модели на GPU', { exact: true })).toBeVisible()
     const download = page.waitForEvent('download')
-    await page.getByRole('link', { name: 'Скачать видео' }).click()
+    await result.getByRole('link', { name: 'Скачать видео' }).click()
     expect((await download).suggestedFilename()).toBe('mocked-model-result.webm')
 }
 
 test('downloads only the explicitly selected Context Loop and H3 route bundles', async ({ page }) => {
     const downloads = await installModelBundleDownloadMock(page)
     await page.goto('/')
-    await page.getByRole('tab', { name: 'Context Loop', exact: true }).click()
-    await page.locator('#context-loop-workflow').selectOption('ref2v_masked_video_inpaint')
+    await toolLink(page, 'Context Loop').click()
+    await page.getByRole('radio', { name: /Ref2V Masked Video Inpaint/ }).check()
     await expect(page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })).toBeVisible()
     expect(downloads).toEqual([])
     await page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })
@@ -173,7 +182,7 @@ test('downloads only the explicitly selected Context Loop and H3 route bundles',
     await expect.poll(() => downloads.length).toBe(1)
     expect(downloads[0]).toBe('POST /api/model-bundles/context_loop_ref2v_masked_video_inpaint/download')
 
-    await page.getByRole('tab', { name: 'H3 Regenerate', exact: true }).click()
+    await toolLink(page, 'H3 Regenerate').click()
     await page.getByRole('radio', { name: /Open-H3 IC.*2560×1440/ }).check()
     await expect(page.getByRole('region', { name: 'Комплект H3 Regenerate · Open-H3 IC 2K / 4K' })).toBeVisible()
     expect(downloads).toHaveLength(1)
@@ -263,12 +272,13 @@ test('real Pika mode sends prompt, all nine images and video then previews serve
         { name: 'music.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ID3') },
     ])
     await expect(page.getByText('2 / 3', { exact: true })).toBeVisible()
-    await page.getByLabel('Промт').fill('Cinematic <Picture 1> and <Video 1>, preserve subjects.')
+    await promptBox(page).fill('Cinematic <Picture 1> and <Video 1>, preserve subjects.')
     await page.getByLabel('Длительность, секунд').selectOption('192')
     await page.locator('#generation-resolution').selectOption('draft')
     await expect(page.getByText(/H3 создаст ровно 8\.000 с/)).toBeVisible()
     await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
-    await expect(page.getByText('Узел 1/2: Sampler · 56%', { exact: true })).toBeVisible()
+    await expect(page.getByText('Узел 1/2: Sampler', { exact: true })).toBeVisible()
+    await expect(page.getByText('56%', { exact: true })).toBeVisible()
     await expectRealOutput(page, 'generation')
     expect(requests).toHaveLength(1)
     expect(requests[0]).toEqual({
@@ -283,7 +293,7 @@ test('real Pika mode sends prompt, all nine images and video then previews serve
 
 test('real mode sends SeedVR2 scale ×2 and ×4 without calling browser demo', async ({ page }) => {
     const requests = await mockRealApi(page)
-    await page.getByRole('tab', { name: 'SeedVR2' }).click()
+    await toolLink(page, 'SeedVR2').click()
     const video = await makePlayableWebM(page)
     await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
     for (const scale of [2, 4] as const) {
@@ -299,7 +309,7 @@ test('real mode sends FlashVSR+ variant and scale without SeedVR2 fields', async
     const requests = await mockRealApi(page)
     const video = await makePlayableWebM(page)
     for (const [tab, variant] of [['FlashVSR+ Turbo', 'turbo'], ['FlashVSR+ Base', 'base']] as const) {
-        await page.getByRole('tab', { name: tab }).click()
+        await toolLink(page, tab).click()
         await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
         await page.getByRole('radio', { name: '×4 4 раза', exact: true }).check()
         await page.getByRole('button', { name: 'Запустить upscale ×4' }).click()
@@ -315,7 +325,7 @@ test('real mode sends the model key for each fixed-scale upscale tab', async ({ 
         ['RealESRGAN x2plus', 'realesrgan_x2plus', 2],
         ['RealESRGAN AnimeVideo-v3', 'realesrgan_animevideo_v3', 4],
     ] as const) {
-        await page.getByRole('tab', { name: tab }).click()
+        await toolLink(page, tab).click()
         await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
         await page.getByRole('button', { name: `Запустить upscale ×${scale}` }).click()
         await expectRealOutput(page, 'upscale')
@@ -325,11 +335,11 @@ test('real mode sends the model key for each fixed-scale upscale tab', async ({ 
 
 test('real mode sends audio references from the Pika tab', async ({ page }) => {
     const requests = await mockRealApi(page)
-    await page.getByRole('tab', { name: 'Pika H3 Flex' }).click()
+    await toolLink(page, 'Pika H3 Flex').click()
     await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
     await page.locator('#generation-audios').setInputFiles({ name: 'voice.wav', mimeType: 'audio/wav', buffer: Buffer.from('RIFF') })
     await page.locator('#generation-video').setInputFiles({ name: 'motion.webm', mimeType: 'video/webm', buffer: await makePlayableWebM(page, 2_100) })
-    await page.getByLabel('Промт').fill('<Picture 1> speaks with <Audio 1>.')
+    await promptBox(page).fill('<Picture 1> speaks with <Audio 1>.')
     await page.getByLabel('Черновик → полный размер').check()
     const refine = page.getByRole('button', { name: 'Поднять разрешение', exact: true })
     await expect(refine).toBeDisabled()
@@ -353,7 +363,7 @@ test('real mode sends audio references from the Pika tab', async ({ page }) => {
 test('real Pika mode accepts more than four guide frames and blocks invalid frames', async ({ page }) => {
     const requests = await mockRealApi(page)
     await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
-    await page.getByRole('tab', { name: 'Pika H3 Flex' }).click()
+    await toolLink(page, 'Pika H3 Flex').click()
     await page.locator('#guide-images').setInputFiles([
         { name: 'first.png', mimeType: 'image/png', buffer: PNG_FIXTURE },
         { name: 'second.png', mimeType: 'image/png', buffer: PNG_FIXTURE },
@@ -364,7 +374,7 @@ test('real Pika mode accepts more than four guide frames and blocks invalid fram
     await expect(page.getByText('5 / 124', { exact: true })).toBeVisible()
     await page.locator('#guide-frame-2').fill('0')
     await expect(page.getByRole('alert').first()).toContainText('одном кадре')
-    await page.getByLabel('Промт', { exact: true }).fill('<Picture 1> stands on a table.')
+    await promptBox(page).fill('<Picture 1> stands on a table.')
     const run = page.getByRole('button', { name: 'Сгенерировать видео', exact: true })
     await expect(run).toBeDisabled()
     await page.locator('#guide-frame-2').fill('60')
@@ -388,7 +398,7 @@ test('real Pika mode accepts more than four guide frames and blocks invalid fram
 test('real mode sends interpolation model and multiplier', async ({ page }) => {
     const requests = await mockRealApi(page)
     const video = await makePlayableWebM(page)
-    await page.getByRole('tab', { name: 'Повышение FPS' }).click()
+    await toolLink(page, 'Повышение FPS').click()
     await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
     await page.locator('#interpolation-model').selectOption('film')
     await page.locator('#interpolation-multiplier').selectOption('3')
@@ -400,9 +410,9 @@ test('real mode sends interpolation model and multiplier', async ({ page }) => {
 test('real Context Loop uploads source, mask and Ref2V image for one ComfyUI job', async ({ page }) => {
     const requests = await mockRealApi(page)
     const video = await makePlayableWebM(page)
-    await page.getByRole('tab', { name: 'Context Loop', exact: true }).click()
+    await toolLink(page, 'Context Loop').click()
     await expect(page.getByText('Pinned nodes, exact models and queue are ready.')).toBeVisible()
-    await page.locator('#context-loop-workflow').selectOption('ref2v_masked_video_inpaint')
+    await page.getByRole('radio', { name: /Ref2V Masked Video Inpaint/ }).check()
     await page.locator('#context-loop-source').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
     await page.locator('#context-loop-mask').setInputFiles({ name: 'mask.webm', mimeType: 'video/webm', buffer: video })
     await page.locator('#context-loop-reference').setInputFiles({
@@ -410,7 +420,7 @@ test('real Context Loop uploads source, mask and Ref2V image for one ComfyUI job
     })
     await page.locator('#context-loop-prompt').fill('Replace the white region with a red lantern')
     await page.getByRole('button', { name: 'Запустить Context Loop' }).click()
-    await expect(page.locator('.context-loop-result')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('region', { name: 'Результат Context Loop' }).getByLabel('Результат ComfyUI')).toBeVisible({ timeout: 20_000 })
     await expect.poll(() => requests.length).toBe(1)
     expect(requests.at(-1)).toEqual(expect.objectContaining({
         mode: 'context_loop',

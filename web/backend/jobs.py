@@ -66,16 +66,13 @@ from .upscale_model import (
 from .workflows import (
     H3_DEFAULT_RESOLUTION,
     H3_GENERATION_CONFIG,
-    H3_MAX_REFERENCE_AUDIOS,
     H3_MAX_REFERENCE_SECONDS,
     H3_MIN_REFERENCE_SECONDS,
     ComfyPrompt,
-    build_h3_ref2v_prompt,
     build_seedvr2_prompt,
 )
 
 JobMode = Literal[
-    "generation",
     "context_loop",
     "upscale",
     "pika",
@@ -144,121 +141,6 @@ class JobManager:
         self._model_bundles: ModelBundleManager | None = model_bundles
         self._jobs: dict[str, WorkbenchJob] = {}
         self._submit_lock: asyncio.Lock = asyncio.Lock()
-
-    async def start_generation(
-        self,
-        prompt: str,
-        reference_image_ids: list[str],
-        reference_video_id: str | None,
-        duration_seconds: float,
-        use_turbo_lora: bool,
-        reference_audio_ids: list[str] | None = None,
-        resolution: str = H3_DEFAULT_RESOLUTION,
-        guides: Sequence[GuideRequest] = (),
-    ) -> dict[str, object]:
-        async with self._submit_lock:
-            return await self._start_generation(
-                prompt,
-                reference_image_ids,
-                reference_video_id,
-                duration_seconds,
-                use_turbo_lora,
-                reference_audio_ids,
-                resolution,
-                guides,
-            )
-
-    async def _start_generation(
-        self,
-        prompt: str,
-        reference_image_ids: list[str],
-        reference_video_id: str | None,
-        duration_seconds: float,
-        use_turbo_lora: bool,
-        reference_audio_ids: list[str] | None = None,
-        resolution: str = H3_DEFAULT_RESOLUTION,
-        guides: Sequence[GuideRequest] = (),
-    ) -> dict[str, object]:
-        bundle_id = "h3_turbo" if use_turbo_lora else "h3_base"
-        await self._require_ready(bundle_id)
-        await self._require_gpu_idle()
-        if not prompt.strip():
-            raise JobRequestError("Для генерации нужен непустой промт.")
-        if len(reference_image_ids) > 9:
-            raise JobRequestError("H3 Ref2V поддерживает не больше 9 изображений.")
-        if len(reference_audio_ids or []) > H3_MAX_REFERENCE_AUDIOS:
-            raise JobRequestError(
-                f"H3 Ref2V поддерживает не больше {H3_MAX_REFERENCE_AUDIOS} "
-                + "аудио-референсов."
-            )
-
-        job_id = uuid.uuid4().hex
-        uploaded: list[UploadedFile] = []
-        derived_paths: list[Path] = []
-        try:
-            images = [
-                self._get_uploaded_file(identifier, "image")
-                for identifier in reference_image_ids
-            ]
-            uploaded.extend(images)
-            audios = [
-                self._get_uploaded_file(identifier, "audio")
-                for identifier in reference_audio_ids or []
-            ]
-            uploaded.extend(audios)
-            guide_files = [
-                self._get_uploaded_file(guide.image_id, "image") for guide in guides
-            ]
-            uploaded.extend(guide_files)
-            guide_frames = [
-                GuideFrame(file.filename, guide.frame)
-                for file, guide in zip(guide_files, guides, strict=True)
-            ]
-            reference_video = None
-            if reference_video_id is not None:
-                source_video = self._get_uploaded_file(reference_video_id, "video")
-                uploaded.append(source_video)
-                metadata = await probe_video(source_video.path)
-                if (
-                    not H3_MIN_REFERENCE_SECONDS
-                    <= metadata.duration_seconds
-                    <= H3_MAX_REFERENCE_SECONDS
-                ):
-                    raise JobRequestError(
-                        "H3 Ref2V: reference-видео от 2 до 15 секунд."
-                    )
-                normalized_path = (
-                    self._settings.input_root / f"workbench-ref-{job_id}.mp4"
-                )
-                normalized_path = await normalize_reference_video(
-                    source_video.path, normalized_path
-                )
-                derived_paths.append(normalized_path)
-                reference_video = normalized_path.name
-
-            workflow = build_h3_ref2v_prompt(
-                prompt,
-                job_id,
-                [image.filename for image in images],
-                reference_video,
-                duration_seconds,
-                use_turbo_lora,
-                secrets.randbits(64),
-                reference_audios=[audio.filename for audio in audios],
-                resolution=resolution,
-                guides=guide_frames,
-            )
-            return await self._submit(
-                job_id,
-                "generation",
-                workflow,
-                {file.id for file in uploaded},
-                derived_paths,
-                bundle_id,
-            )
-        except Exception:
-            self._cleanup_inputs({file.id for file in uploaded}, derived_paths)
-            raise
 
     async def start_pika_generation(
         self,
@@ -1113,7 +995,6 @@ class JobManager:
             )
         else:
             output_node_id = {
-                "generation": "16",
                 "pika": PIKA_SAVE_NODE_ID,
                 "flashvsr": FLASHVSR_SAVE_NODE_ID,
                 "upscale_model": UPSCALE_MODEL_SAVE_NODE_ID,
@@ -1530,13 +1411,13 @@ def _finite_number(value: object) -> float | None:
 
 
 def _node_label(mode: JobMode, node_id: str) -> str:
-    if mode in {"generation", "pika"}:
+    if mode == "pika":
         labels = {
             "1": "Загружаю diffusion model H3.",
             "2": "Загружаю H3 text encoder.",
             "3": "Загружаю H3 video VAE.",
             "4": "Загружаю H3 audio VAE.",
-            "6": "Применяю H3 Turbo LoRA.",
+            "6": "Применяю LoRA Pika H3 Flex.",
             "7": "Кодирую H3 Ref2V prompt и references.",
             "12": "Генерирую видео и аудио MiniMax H3 Ref2V.",
             "13": "Декодирую кадры H3.",

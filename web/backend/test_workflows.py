@@ -20,7 +20,7 @@ from .workflows import (
 
 
 class H3WorkflowTests(unittest.TestCase):
-    def test_builds_turbo_reference_workflow_at_fixed_production_resolution(
+    def test_builds_base_reference_workflow_at_fixed_production_resolution(
         self,
     ) -> None:
         prompt = build_h3_ref2v_prompt(
@@ -29,7 +29,6 @@ class H3WorkflowTests(unittest.TestCase):
             ["image-1.png", "image-2.png"],
             "reference.mp4",
             7.0,
-            True,
             42,
         )
 
@@ -40,12 +39,9 @@ class H3WorkflowTests(unittest.TestCase):
         )
         self.assertEqual(
             prompt["1"]["inputs"]["expert_mode_allocations"],
-            H3_GENERATION_CONFIG.turbo.allocation,
+            H3_GENERATION_CONFIG.base.allocation,
         )
-        self.assertEqual(prompt["6"]["class_type"], "LoraLoaderModelOnly")
-        self.assertEqual(
-            prompt["6"]["inputs"]["lora_name"], model_filename("h3_ref2v_turbo")
-        )
+        self.assertNotIn("6", prompt)
         self.assertEqual(prompt["7"]["class_type"], "MiniMaxH3ReferenceToVideo")
         self.assertEqual(prompt["7"]["inputs"]["ref_images.ref_image_0"], ["21", 0])
         self.assertEqual(prompt["7"]["inputs"]["ref_images.ref_image_1"], ["22", 0])
@@ -56,8 +52,8 @@ class H3WorkflowTests(unittest.TestCase):
         self.assertEqual(prompt["7"]["inputs"]["width"], 1344)
         self.assertEqual(prompt["7"]["inputs"]["height"], 768)
         self.assertEqual(prompt["7"]["inputs"]["length"], 175)
-        self.assertEqual(prompt["8"]["inputs"]["model"], ["6", 0])
-        self.assertEqual(prompt["9"]["inputs"]["steps"], 4)
+        self.assertEqual(prompt["8"]["inputs"]["model"], ["5", 0])
+        self.assertEqual(prompt["9"]["inputs"]["steps"], 20)
         self.assertEqual(prompt["15"]["inputs"]["fps"], 24.0)
         self.assertEqual(prompt["16"]["inputs"]["format"], "mp4")
         self.assertEqual(prompt["16"]["inputs"]["format.codec"], "h264")
@@ -65,7 +61,7 @@ class H3WorkflowTests(unittest.TestCase):
         self.assertNotIn("codec", prompt["16"]["inputs"])
 
     def test_uses_base_model_without_lora_and_with_twenty_steps(self) -> None:
-        prompt = build_h3_ref2v_prompt("scene", "job-2", [], None, 5.0, False, 42)
+        prompt = build_h3_ref2v_prompt("scene", "job-2", [], None, 5.0, 42)
 
         self.assertNotIn("6", prompt)
         self.assertEqual(prompt["7"]["inputs"]["length"], 124)
@@ -76,9 +72,7 @@ class H3WorkflowTests(unittest.TestCase):
 
     def test_supports_nine_reference_images(self) -> None:
         images = [f"image-{index}.png" for index in range(1, 10)]
-        prompt = build_h3_ref2v_prompt(
-            "<Picture 9>", "job-3", images, None, 5.0, True, 1
-        )
+        prompt = build_h3_ref2v_prompt("<Picture 9>", "job-3", images, None, 5.0, 1)
 
         self.assertEqual(prompt["7"]["inputs"]["ref_images.ref_image_8"], ["29", 0])
         self.assertNotIn("40", prompt)
@@ -86,7 +80,7 @@ class H3WorkflowTests(unittest.TestCase):
     def test_rejects_more_than_nine_reference_images(self) -> None:
         with self.assertRaisesRegex(ValueError, "9 изображений"):
             _ = build_h3_ref2v_prompt(
-                "scene", "job-4", ["image.png"] * 10, None, 5.0, True, 1
+                "scene", "job-4", ["image.png"] * 10, None, 5.0, 1
             )
 
     def test_wires_standalone_audio_references_through_load_audio_nodes(self) -> None:
@@ -96,7 +90,6 @@ class H3WorkflowTests(unittest.TestCase):
             [],
             None,
             5.0,
-            True,
             1,
             reference_audios=["voice.wav", "music.mp3"],
         )
@@ -110,7 +103,7 @@ class H3WorkflowTests(unittest.TestCase):
     def test_rejects_more_than_three_audio_references(self) -> None:
         with self.assertRaisesRegex(ValueError, "3 аудио"):
             _ = build_h3_ref2v_prompt(
-                "scene", "job-6", [], None, 5.0, True, 1, reference_audios=["a.wav"] * 4
+                "scene", "job-6", [], None, 5.0, 1, reference_audios=["a.wav"] * 4
             )
 
     def test_snaps_requested_duration_up_to_model_frame_grid(self) -> None:
@@ -120,9 +113,9 @@ class H3WorkflowTests(unittest.TestCase):
         self.assertEqual(h3_frame_count_for_duration(5.5), 141)
 
     def test_draft_resolution_changes_only_the_frame_size(self) -> None:
-        standard = build_h3_ref2v_prompt("scene", "j", [], None, 5.0, True, 1)
+        standard = build_h3_ref2v_prompt("scene", "j", [], None, 5.0, 1)
         draft = build_h3_ref2v_prompt(
-            "scene", "j", [], None, 5.0, True, 1, resolution="draft"
+            "scene", "j", [], None, 5.0, 1, resolution="draft"
         )
 
         self.assertEqual(standard["7"]["inputs"]["width"], 1344)
@@ -136,9 +129,7 @@ class H3WorkflowTests(unittest.TestCase):
 
     def test_rejects_unknown_resolution(self) -> None:
         with self.assertRaisesRegex(ValueError, "standard или draft"):
-            _ = build_h3_ref2v_prompt(
-                "scene", "j", [], None, 5.0, True, 1, resolution="4k"
-            )
+            _ = build_h3_ref2v_prompt("scene", "j", [], None, 5.0, 1, resolution="4k")
 
     def test_every_frame_grid_duration_maps_to_itself(self) -> None:
         for frames in range(124, 363, 17):
@@ -148,11 +139,9 @@ class H3WorkflowTests(unittest.TestCase):
     def test_generation_length_does_not_depend_on_reference_video_duration(
         self,
     ) -> None:
-        without_reference = build_h3_ref2v_prompt(
-            "scene", "job-5", [], None, 8.0, True, 1
-        )
+        without_reference = build_h3_ref2v_prompt("scene", "job-5", [], None, 8.0, 1)
         with_reference = build_h3_ref2v_prompt(
-            "scene", "job-6", [], "reference.mp4", 8.0, True, 1
+            "scene", "job-6", [], "reference.mp4", 8.0, 1
         )
 
         self.assertEqual(

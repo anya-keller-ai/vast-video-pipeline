@@ -158,7 +158,7 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with self.assertRaisesRegex(JobNotReadyError, "GPU занят"):
-            _ = await manager.start_generation("scene", [], None, 5.0, True)
+            _ = await manager.start_pika_generation("scene", [], None, 5.0, 1)
         submit_prompt.assert_not_awaited()
 
     async def test_unknown_gpu_memory_blocks_workflow_submission(self) -> None:
@@ -184,7 +184,7 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with self.assertRaisesRegex(JobNotReadyError, "не сообщил свободную VRAM"):
-            _ = await manager.start_generation("scene", [], None, 5.0, True)
+            _ = await manager.start_pika_generation("scene", [], None, 5.0, 1)
         submit_prompt.assert_not_awaited()
 
     async def run_closed_socket(
@@ -227,8 +227,8 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
             cast(UploadStore, uploads),
             cast(ComfyUIClient, comfy),
         )
-        with patch("web.backend.jobs.build_h3_ref2v_prompt", return_value=workflow):
-            job = await manager.start_generation("scene", ["image"], None, 5.0, True)
+        with patch("web.backend.jobs.build_pika_ref2va_prompt", return_value=workflow):
+            job = await manager.start_pika_generation("scene", ["image"], None, 5.0, 1)
         job_id = cast(str, job["id"])
         for _ in range(16):
             await asyncio.sleep(0)

@@ -36,22 +36,20 @@ class GuideValidationTests(unittest.TestCase):
 
 
 class H3GuideGraphTests(unittest.TestCase):
-    def build(self, turbo: bool, guides: list[GuideFrame]) -> ComfyPrompt:
+    def build(self, guides: list[GuideFrame]) -> ComfyPrompt:
         return build_h3_ref2v_prompt(
-            "A scene", "job", ["r.png"], None, FRAMES / 24, turbo, 7, guides=guides
+            "A scene", "job", ["r.png"], None, FRAMES / 24, 7, guides=guides
         )
 
     def test_graph_without_guides_is_unchanged(self) -> None:
-        baseline = build_h3_ref2v_prompt(
-            "A scene", "job", ["r.png"], None, 5.0, False, 7
-        )
+        baseline = build_h3_ref2v_prompt("A scene", "job", ["r.png"], None, 5.0, 7)
         self.assertEqual(baseline["8"]["inputs"]["conditioning"], ["7", 0])
         self.assertFalse(
             any(node["class_type"] == "MiniMaxH3AddGuide" for node in baseline.values())
         )
 
     def test_guides_are_chained_after_the_reference_conditioning(self) -> None:
-        graph = self.build(False, GUIDES)
+        graph = self.build(GUIDES)
         previous_output = cast(JsonValue, ["7", 0])
         guide_nodes = [
             (node_id, node)
@@ -75,9 +73,9 @@ class H3GuideGraphTests(unittest.TestCase):
     def test_many_guides_use_unique_ids_without_overwriting_graph_nodes(self) -> None:
         guides = [GuideFrame(f"{i}.png", i) for i in range(12)]
         baseline = build_h3_ref2v_prompt(
-            "A scene", "job", ["r.png"], None, FRAMES / 24, False, 7
+            "A scene", "job", ["r.png"], None, FRAMES / 24, 7
         )
-        graph = self.build(False, guides)
+        graph = self.build(guides)
         new_ids = set(graph) - set(baseline)
         guide_nodes = [
             (node_id, node)
@@ -99,16 +97,6 @@ class H3GuideGraphTests(unittest.TestCase):
             [guide_nodes[-1][0], 0],
         )
 
-    def test_turbo_keeps_its_lora_and_guides_together(self) -> None:
-        graph = self.build(True, GUIDES[:1])
-        guide_node_ids = [
-            node_id
-            for node_id, node in graph.items()
-            if node["class_type"] == "MiniMaxH3AddGuide"
-        ]
-        self.assertEqual(graph["8"]["inputs"]["model"], ["6", 0])
-        self.assertEqual(graph["8"]["inputs"]["conditioning"], [guide_node_ids[-1], 0])
-
     def test_guide_frame_is_checked_against_the_requested_duration(self) -> None:
         with self.assertRaises(ValueError):
             _ = build_h3_ref2v_prompt(
@@ -117,7 +105,6 @@ class H3GuideGraphTests(unittest.TestCase):
                 [],
                 None,
                 5.0,
-                False,
                 7,
                 guides=[GuideFrame("a.png", FRAMES)],
             )

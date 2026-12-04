@@ -88,7 +88,6 @@ def build_pika_ref2va_prompt(
         reference_images,
         reference_video,
         duration_seconds,
-        False,
         seed,
         max_reference_images=PIKA_MAX_REFERENCE_IMAGES,
         ref_image_size=ref_image_size,

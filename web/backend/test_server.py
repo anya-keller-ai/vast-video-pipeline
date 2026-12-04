@@ -176,7 +176,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         bundle_data = cast(dict[str, object], payload)
         self.assertEqual(bundle_data["activeDownloadBundleId"], None)
         bundles = cast(list[object], bundle_data["bundles"])
-        self.assertEqual(len(bundles), 14)
+        self.assertEqual(len(bundles), 13)
 
     async def test_model_download_requires_explicit_endpoint_action(self) -> None:
         manager = self.client.app[MODEL_BUNDLES_KEY]
@@ -194,15 +194,15 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         start.assert_awaited_once()
 
-    async def test_generation_is_rejected_until_models_are_ready(self) -> None:
+    async def test_pika_is_rejected_until_models_are_ready(self) -> None:
         response = await self.client.post(
             "/api/jobs",
             json={
-                "mode": "generation",
+                "mode": "pika",
                 "prompt": "A scene",
-                "referenceImageIds": [],
+                "referenceImageIds": ["one"],
                 "durationSeconds": 5.0,
-                "turboLora": True,
+                "seed": 1,
             },
         )
         self.assertEqual(response.status, 409)
@@ -264,20 +264,20 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         manager = self.client.app[JOBS_KEY]
         start = AsyncMock(return_value={"id": "abc", "status": "queued"})
         body: dict[str, object] = {
-            "mode": "generation",
+            "mode": "pika",
             "prompt": "scene",
-            "referenceImageIds": [],
+            "referenceImageIds": ["one"],
             "durationSeconds": 5.0,
-            "turboLora": False,
+            "seed": 1,
             "guides": [{"imageId": "a", "frame": 0}, {"imageId": "b", "frame": 60}],
         }
-        with patch.object(manager, "start_generation", start):
+        with patch.object(manager, "start_pika_generation", start):
             response = await self.client.post("/api/jobs", json=body)
             self.assertEqual(response.status, 202)
             await_args = start.await_args
             assert await_args is not None
             self.assertEqual(
-                await_args.args[-1],
+                await_args.args[8],
                 [GuideRequest("a", 0), GuideRequest("b", 60)],
             )
             for bad in (
@@ -295,11 +295,13 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(rejected.status, 400)
         self.assertEqual(start.await_count, 1)
 
-    async def test_removed_inpaint_mode_is_rejected(self) -> None:
-        response = await self.client.post("/api/jobs", json={"mode": "inpaint"})
-        self.assertEqual(response.status, 400)
-        payload = cast(object, await response.json())
-        self.assertEqual(payload, {"error": "Unknown job mode."})
+    async def test_removed_modes_are_rejected(self) -> None:
+        for mode in ("inpaint", "generation"):
+            with self.subTest(mode=mode):
+                response = await self.client.post("/api/jobs", json={"mode": mode})
+                self.assertEqual(response.status, 400)
+                payload = cast(object, await response.json())
+                self.assertEqual(payload, {"error": "Unknown job mode."})
 
     async def test_cancel_endpoint_calls_manager(self) -> None:
         manager = self.client.app[JOBS_KEY]
@@ -309,56 +311,25 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         cancel.assert_awaited_once_with("abc")
 
-    async def test_generation_passes_all_reference_ids_to_manager(self) -> None:
-        manager = self.client.app[JOBS_KEY]
-        start = AsyncMock(return_value={"id": "abc", "status": "queued"})
-        with patch.object(manager, "start_generation", start):
-            response = await self.client.post(
-                "/api/jobs",
-                json={
-                    "mode": "generation",
-                    "prompt": "<Picture 1>",
-                    "referenceImageIds": ["one", "two"],
-                    "referenceVideoId": "video",
-                    "referenceAudioIds": ["voice", "music"],
-                    "resolution": "draft",
-                    "durationSeconds": 7.5,
-                    "turboLora": False,
-                },
-            )
-        self.assertEqual(response.status, 202)
-        start.assert_awaited_once_with(
-            "<Picture 1>",
-            ["one", "two"],
-            "video",
-            7.5,
-            False,
-            ["voice", "music"],
-            "draft",
-            [],
-        )
-
-    async def test_rejects_invalid_generation_duration_and_turbo_type(self) -> None:
+    async def test_rejects_invalid_pika_payload(self) -> None:
         manager = self.client.app[JOBS_KEY]
         start = AsyncMock(return_value={"id": "abc", "status": "queued"})
         valid_payload: dict[str, object] = {
-            "mode": "generation",
+            "mode": "pika",
             "prompt": "scene",
-            "referenceImageIds": [],
+            "referenceImageIds": ["one"],
             "durationSeconds": 5.0,
-            "turboLora": True,
+            "seed": 1,
         }
         for update in (
-            {"durationSeconds": 4.99},
-            {"durationSeconds": 15.1},
             {"durationSeconds": float("nan")},
             {"durationSeconds": True},
-            {"turboLora": 1},
+            {"seed": True},
             {"resolution": "4k"},
             {"resolution": 1080},
         ):
             with self.subTest(update=update):
-                with patch.object(manager, "start_generation", start):
+                with patch.object(manager, "start_pika_generation", start):
                     response = await self.client.post(
                         "/api/jobs", json={**valid_payload, **update}
                     )
@@ -368,7 +339,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
     async def test_rejects_unknown_mode_and_invalid_reference_ids(self) -> None:
         for body in (
             {"mode": "unknown"},
-            {"mode": "generation", "prompt": "scene", "referenceImageIds": [42]},
+            {"mode": "pika", "prompt": "scene", "referenceImageIds": [42]},
             {"mode": "upscale", "videoId": "one", "scale": True},
         ):
             response = await self.client.post("/api/jobs", json=body)

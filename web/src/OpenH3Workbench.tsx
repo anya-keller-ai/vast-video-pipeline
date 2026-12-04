@@ -1,18 +1,14 @@
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
-import type { JSX } from 'solid-js'
+import { isAbortError, isJobBusy, realProgressView } from './job-runner'
 import { validateVideoFile } from './mock-pipeline'
-import {
-    cancelRealJob,
-    getOpenH3Readiness,
-    runRealOpenH3,
-} from './real-connection'
+import type { ModelBundleController } from './model-bundle-controller'
+import { ModelsCard } from './ModelsCard'
+import { cancelRealJob, getOpenH3Readiness, runRealOpenH3 } from './real-connection'
 import type { OpenH3Readiness, OpenH3Route, RealJobProgress } from './real-connection'
-
-interface OpenH3WorkbenchProps {
-    active: boolean
-    realConnection: boolean
-    renderModelBundleSetup: (bundleId: string) => JSX.Element
-}
+import { ResultPanel } from './ResultPanel'
+import { ToolPage } from './ToolPage'
+import { toolById } from './tools'
+import { FilePicker, FormSection, Notice, RadioCards, RunBar, SelectedMedia, buttonStyles } from './ui'
 
 const ROUTE_BUNDLE_IDS: Record<OpenH3Route, string> = {
     nvidia_regenerate_2k: 'nvidia_regenerate_2k',
@@ -21,52 +17,56 @@ const ROUTE_BUNDLE_IDS: Record<OpenH3Route, string> = {
     latent_upscale_2k_to_4k: 'open_h3_latent_upscale_2k_to_4k',
 }
 
-const ROUTE_OPTIONS: readonly {
-    id: OpenH3Route
+interface RouteOption {
+    value: OpenH3Route
     title: string
-    direction: string
-    input: string
+    description: string
+    meta: string
     promptRequired: boolean
-}[] = [
+}
+
+const ROUTE_OPTIONS: readonly RouteOption[] = [
     {
-        id: 'nvidia_regenerate_2k',
+        value: 'nvidia_regenerate_2k',
         title: 'NVIDIA Regenerate',
-        direction: '768p → 2K · 2560×1440',
-        input: 'H3 draft MP4 · 1344×768 · 24 FPS',
+        description: '768p → 2K · 2560×1440',
+        meta: 'Вход: H3 MP4 1344×768, 24 fps',
         promptRequired: true,
     },
     {
-        id: 'open_h3_ic_2k',
+        value: 'open_h3_ic_2k',
         title: 'Open-H3 IC',
-        direction: '768p → 2K · 2560×1440',
-        input: 'H3 draft MP4 · 1344×768 · 24 FPS',
+        description: '768p → 2K · 2560×1440',
+        meta: 'Вход: H3 MP4 1344×768, 24 fps',
         promptRequired: true,
     },
     {
-        id: 'open_h3_ic_4k',
+        value: 'open_h3_ic_4k',
         title: 'Open-H3 IC',
-        direction: '768p → 4K · 3840×2176',
-        input: 'H3 draft MP4 · 1344×768 · 24 FPS',
+        description: '768p → 4K · 3840×2176',
+        meta: 'Вход: H3 MP4 1344×768, 24 fps',
         promptRequired: true,
     },
     {
-        id: 'latent_upscale_2k_to_4k',
+        value: 'latent_upscale_2k_to_4k',
         title: 'Latent upscale',
-        direction: '2K → 4K · 2560×1440 → 3840×2176',
-        input: 'H3 video MP4 · 2560×1440 · 24 FPS',
+        description: '2K → 4K · 2560×1440 → 3840×2176',
+        meta: 'Вход: H3 MP4 2560×1440, 24 fps',
         promptRequired: false,
     },
 ]
 
-function isAbortError(error: unknown): boolean {
-    return error instanceof DOMException && error.name === 'AbortError'
+function readinessItems(readiness: OpenH3Readiness | null): string[] {
+    if (readiness === null) return []
+    return [
+        ...readiness.missingNodes.map((value) => `Узел: ${value}`),
+        ...readiness.missingModels.map((value) => `Модель: ${value}`),
+        ...readiness.schemaIssues,
+        ...readiness.licenseIssues,
+    ]
 }
 
-function createProgress(
-    status: RealJobProgress['status'],
-    currentMessage: string,
-    error: string | null = null,
-): RealJobProgress {
+function localProgress(status: RealJobProgress['status'], currentMessage: string, error: string | null = null): RealJobProgress {
     return {
         id: null,
         status,
@@ -80,17 +80,8 @@ function createProgress(
     }
 }
 
-function readinessItems(readiness: OpenH3Readiness | null) {
-    if (readiness === null) return []
-    return [
-        ...readiness.missingNodes.map((value) => `Узел: ${value}`),
-        ...readiness.missingModels.map((value) => `Модель: ${value}`),
-        ...readiness.schemaIssues,
-        ...readiness.licenseIssues,
-    ]
-}
-
-export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
+export function OpenH3Workbench(props: { active: boolean; models: ModelBundleController }) {
+    const real = () => props.models.realConnection() === true
     const [route, setRoute] = createSignal<OpenH3Route>('nvidia_regenerate_2k')
     const [sourceVideo, setSourceVideo] = createSignal<File | null>(null)
     const [sourceError, setSourceError] = createSignal<string | null>(null)
@@ -100,41 +91,40 @@ export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
     const [readinessLoading, setReadinessLoading] = createSignal(false)
     const [readinessError, setReadinessError] = createSignal<string | null>(null)
     const [job, setJob] = createSignal<RealJobProgress | null>(null)
+    const [startedAtMs, setStartedAtMs] = createSignal<number | null>(null)
+    const [finishedAtMs, setFinishedAtMs] = createSignal<number | null>(null)
     const [cancelPending, setCancelPending] = createSignal(false)
     let readinessController: AbortController | null = null
     let jobController: AbortController | null = null
 
-    const selectedRoute = () => ROUTE_OPTIONS.find((option) => option.id === route())
+    const selectedRoute = () => ROUTE_OPTIONS.find((option) => option.value === route())
     const promptRequired = () => selectedRoute()?.promptRequired === true
-    const busy = () => {
-        const status = job()?.status
-        return status === 'uploading' || status === 'queued' || status === 'running'
-    }
-    const canRun = () => props.realConnection
-        && readiness()?.ready === true
-        && sourceVideo() !== null
-        && sourceError() === null
-        && licenseAcknowledged()
-        && (!promptRequired() || prompt().trim().length > 0)
-        && !busy()
+    const isIcRoute = () => route() === 'open_h3_ic_2k' || route() === 'open_h3_ic_4k'
+    const busy = () => isJobBusy(job()?.status ?? 'idle')
 
-    const refreshReadiness = async (selectedRouteId: OpenH3Route) => {
-        if (!props.realConnection) return
+    const blockedReason = (): string | null => {
+        if (!real()) return 'H3 Regenerate работает только с реальным backend: демо-режим не обращается к ComfyUI.'
+        if (readinessLoading()) return 'Проверяю маршрут в локальном ComfyUI…'
+        if (readiness()?.ready !== true) return 'Маршрут ещё не готов — смотри проверку в правой колонке.'
+        if (sourceVideo() === null) return 'Добавь исходное видео MP4.'
+        if (promptRequired() && prompt().trim().length === 0) return 'Напиши промт для этого маршрута.'
+        if (!licenseAcknowledged()) return 'Подтверди проверку лицензий.'
+        return null
+    }
+
+    const refreshReadiness = async (selected: OpenH3Route) => {
+        if (!real()) return
         readinessController?.abort()
         const controller = new AbortController()
         readinessController = controller
         setReadinessLoading(true)
         setReadinessError(null)
         try {
-            setReadiness(await getOpenH3Readiness(selectedRouteId, controller.signal))
+            setReadiness(await getOpenH3Readiness(selected, controller.signal))
         } catch (error: unknown) {
             if (!isAbortError(error)) {
                 setReadiness(null)
-                setReadinessError(
-                    error instanceof Error
-                        ? error.message
-                        : 'Не удалось проверить H3 workflow.',
-                )
+                setReadinessError(error instanceof Error ? error.message : 'Не удалось проверить H3 workflow.')
             }
         } finally {
             if (readinessController === controller) {
@@ -145,9 +135,9 @@ export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
     }
 
     createEffect(() => {
-        const selectedRouteId = route()
-        if (props.active && props.realConnection) {
-            void refreshReadiness(selectedRouteId)
+        const selected = route()
+        if (props.active && real()) {
+            void refreshReadiness(selected)
         } else {
             readinessController?.abort()
             setReadiness(null)
@@ -160,27 +150,31 @@ export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
         jobController?.abort()
     })
 
-    const chooseVideo = (files: FileList | null) => {
-        const file = files?.item(0)
-        if (file === null || file === undefined) return
-        if (!file.name.toLowerCase().endsWith('.mp4')) {
-            setSourceError('Нужен файл MP4.')
-            setSourceVideo(null)
-            return
-        }
-        const error = validateVideoFile(file)
-        setSourceError(error)
-        setSourceVideo(error === null ? file : null)
+    const resetResult = () => {
+        if (busy()) return
         setJob(null)
+        setStartedAtMs(null)
+        setFinishedAtMs(null)
+    }
+
+    const chooseVideo = (files: File[]) => {
+        const file = files[0]
+        if (file === undefined) return
+        const error = file.name.toLowerCase().endsWith('.mp4') ? validateVideoFile(file) : 'Нужен файл MP4.'
+        setSourceError(error)
+        if (error === null) setSourceVideo(file)
+        resetResult()
     }
 
     const start = () => {
         const file = sourceVideo()
-        if (!canRun() || file === null) return
+        if (blockedReason() !== null || busy() || file === null) return
         const controller = new AbortController()
         jobController = controller
         setCancelPending(false)
-        setJob(createProgress('uploading', 'Передаю исходное видео локальному ComfyUI.'))
+        setStartedAtMs(Date.now())
+        setFinishedAtMs(null)
+        setJob(localProgress('uploading', 'Передаю исходное видео локальному ComfyUI.'))
         void runRealOpenH3({
             route: route(),
             sourceVideo: file,
@@ -190,17 +184,16 @@ export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
             .then((progress) => setJob(progress))
             .catch((error: unknown) => {
                 if (isAbortError(error)) {
-                    setJob(createProgress('cancelled', 'Передача остановлена.'))
+                    setJob(localProgress('cancelled', 'Передача остановлена.'))
                 } else {
-                    const message = error instanceof Error
-                        ? error.message
-                        : 'Не удалось выполнить H3 workflow.'
-                    setJob(createProgress('error', message, message))
+                    const message = error instanceof Error ? error.message : 'Не удалось выполнить H3 workflow.'
+                    setJob(localProgress('error', message, message))
                 }
             })
             .finally(() => {
                 if (jobController === controller) jobController = null
                 setCancelPending(false)
+                setFinishedAtMs(Date.now())
             })
     }
 
@@ -215,206 +208,143 @@ export function OpenH3Workbench(props: OpenH3WorkbenchProps) {
         void cancelRealJob(current.id)
             .then((progress) => setJob(progress))
             .catch((error: unknown) => {
-                const message = error instanceof Error
-                    ? error.message
-                    : 'Не удалось отменить job.'
+                const message = error instanceof Error ? error.message : 'Не удалось отменить задачу.'
                 setJob((state) => state === null ? state : { ...state, error: message })
             })
             .finally(() => setCancelPending(false))
     }
 
-    const refresh = () => void refreshReadiness(route())
-    const jobTone = () => {
-        const status = job()?.status
-        if (status === 'complete') return 'context-loop-status-chip--ready'
-        if (status === 'error') return 'context-loop-status-chip--error'
-        if (status === 'uploading' || status === 'queued' || status === 'running') {
-            return 'context-loop-status-chip--active'
-        }
-        return ''
-    }
     const workflowHref = () => `/api/open-h3/workflows/${encodeURIComponent(route())}`
 
     return (
-        <section
-            id="open-h3-panel"
-            class="context-loop-panel open-h3-panel"
-            role="tabpanel"
-            aria-labelledby="family-tab-open-h3"
-            hidden={!props.active}
-        >
-            <div class="context-loop-heading open-h3-heading">
-                <div>
-                    <p class="section-kicker">Локальные ComfyUI workflows</p>
-                    <h2>H3 Regenerate</h2>
-                    <p>Выбери один из четырёх маршрутов. Загрузка моделей начинается только по явной кнопке в комплекте маршрута; cloud API не используется.</p>
-                </div>
-                <a class="context-loop-download" href={workflowHref()} download={`H3-${route()}.json`}>
+        <ToolPage
+            tool={toolById('open-h3')}
+            active={props.active}
+            panelId="tool-open-h3"
+            actions={
+                <a class={buttonStyles({ tone: 'secondary', size: 'small' })} href={workflowHref()} download={`H3-${route()}.json`}>
                     Скачать выбранный workflow JSON
                 </a>
-            </div>
-
-            <div class="context-loop-layout open-h3-layout">
-                <div class="context-loop-form open-h3-form">
-                    <fieldset class="open-h3-routes" disabled={busy()}>
-                        <legend class="context-loop-label">Маршрут</legend>
-                        <div class="open-h3-route-list">
-                            <For each={ROUTE_OPTIONS}>
-                                {(option) => (
-                                    <label
-                                        class="open-h3-route"
-                                        classList={{ 'open-h3-route--selected': route() === option.id }}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="open-h3-route"
-                                            value={option.id}
-                                            checked={route() === option.id}
-                                            onChange={() => {
-                                                setRoute(option.id)
-                                                setJob(null)
-                                            }}
-                                        />
-                                        <span>
-                                            <strong>{option.title}</strong>
-                                            <span>{option.direction}</span>
-                                            <small>{option.input}</small>
-                                        </span>
-                                    </label>
-                                )}
-                            </For>
-                        </div>
-                    </fieldset>
-
-                    <div class="context-loop-file open-h3-file">
-                        <label for="open-h3-source">
-                            <strong>Исходное видео</strong>
-                            <span>{selectedRoute()?.input}</span>
-                            <span class="context-loop-file__name">
-                                {sourceVideo()?.name ?? 'Файл не выбран'}
-                            </span>
-                            <input
-                                id="open-h3-source"
-                                type="file"
-                                accept="video/mp4,.mp4"
-                                disabled={busy()}
-                                onChange={(event) => chooseVideo(event.currentTarget.files)}
-                            />
-                        </label>
-                        <Show when={sourceError()}>
-                            {(error) => <p class="context-loop-error" role="alert">{error()}</p>}
-                        </Show>
-                        <Show when={route() === 'open_h3_ic_2k' || route() === 'open_h3_ic_4k'}>
-                            <p class="context-loop-note">Open-H3 IC требует число кадров 5 + 17×k: от 124 до 362 кадров при 24 FPS.</p>
-                        </Show>
-                    </div>
-
-                    <Show when={promptRequired()}>
-                        <label class="context-loop-field open-h3-prompt" for="open-h3-prompt">
-                            <span class="context-loop-label">Ручной prompt</span>
-                            <textarea
-                                id="open-h3-prompt"
-                                value={prompt()}
-                                disabled={busy()}
-                                placeholder="Опиши, что должно сохраниться или измениться в кадре."
-                                onInput={(event) => setPrompt(event.currentTarget.value)}
-                            />
-                        </label>
-                    </Show>
-
-                    <label class="open-h3-license">
-                        <input
-                            type="checkbox"
-                            checked={licenseAcknowledged()}
-                            disabled={!props.realConnection || busy()}
-                            onChange={(event) => setLicenseAcknowledged(event.currentTarget.checked)}
-                        />
-                        <span>Я проверила применимость лицензий MiniMax H3 и производных в своей территории.</span>
-                    </label>
-                    <p class="context-loop-note">Подтверждение пользователя не снимает блокировку, если отдельная лицензия веса или территория ещё не проверена.</p>
-
-                    <div class="context-loop-actions">
-                        <button
-                            class="context-loop-button context-loop-button--primary"
-                            type="button"
-                            disabled={!canRun()}
-                            onClick={start}
-                        >
-                            Запустить H3 workflow
-                        </button>
-                        <Show when={busy()}>
+            }
+            aside={
+                <>
+                    <section class="card" aria-label="Проверка маршрута">
+                        <header class="card__header">
+                            <h2 class="card__title">Проверка маршрута</h2>
                             <button
-                                class="context-loop-button"
+                                class={buttonStyles({ tone: 'quiet', size: 'small' })}
                                 type="button"
-                                disabled={cancelPending()}
-                                onClick={cancel}
+                                disabled={!real() || readinessLoading() || busy()}
+                                onClick={() => void refreshReadiness(route())}
                             >
-                                {cancelPending() ? 'Отменяю…' : 'Отменить job'}
+                                {readinessLoading() ? 'Проверяю…' : 'Проверить'}
                             </button>
+                        </header>
+                        <Show when={real()} fallback={
+                            <p class="card__muted" role="status">В демо-режиме проверка не запрашивается: нужен реальный локальный backend.</p>
+                        }>
+                            <Show when={readinessLoading()}>
+                                <p class="card__muted" role="status">Проверяю классы узлов, точные имена моделей и поля DynamicCombo V3…</p>
+                            </Show>
+                            <Show when={readinessError()} fallback={
+                                <Show when={readiness()}>
+                                    {(snapshot) => <Notice tone={snapshot().ready ? 'success' : 'warning'} role="status">{snapshot().message}</Notice>}
+                                </Show>
+                            }>
+                                {(error) => <Notice tone="danger" role="alert">{error()}</Notice>}
+                            </Show>
+                            <Show when={readinessItems(readiness()).length > 0}>
+                                <ul class="issue-list">
+                                    <For each={readinessItems(readiness())}>{(item) => <li>{item}</li>}</For>
+                                </ul>
+                            </Show>
                         </Show>
-                    </div>
-                    <Show when={!props.realConnection}>
-                        <p class="context-loop-note" role="status">Для проверки runtime нужен реальный локальный backend; mock не обращается к ComfyUI.</p>
-                    </Show>
-                </div>
+                        <p class="card__footnote">Workflow отправляется только в loopback ComfyUI и только при пустой очереди. Неизвестные схемы и неподтверждённые лицензии блокируют запуск.</p>
+                    </section>
+                    <ModelsCard bundleId={ROUTE_BUNDLE_IDS[route()]} models={props.models} />
+                    <ResultPanel
+                        label="Результат H3 Regenerate"
+                        emptyHint="Здесь появится видео в 2K или 4K."
+                        view={realProgressView(job(), { startedAtMs: startedAtMs(), finishedAtMs: finishedAtMs(), cancelling: cancelPending() })}
+                        onCancel={cancel}
+                    />
+                </>
+            }
+        >
+            <RadioCards
+                name="open-h3-route"
+                legend="Маршрут"
+                options={ROUTE_OPTIONS}
+                value={route()}
+                disabled={busy()}
+                columns={2}
+                onChange={(next) => {
+                    setRoute(next)
+                    resetResult()
+                }}
+            />
 
-                <aside class="context-loop-status open-h3-status" aria-live="polite">
-                    <div class="context-loop-status__heading">
-                        <div>
-                            <p class="section-kicker">Проверка перед запуском</p>
-                            <h3>Готовность маршрута</h3>
-                        </div>
-                        <button
-                            class="context-loop-refresh"
-                            type="button"
-                            disabled={!props.realConnection || readinessLoading() || busy()}
-                            onClick={refresh}
-                        >
-                            {readinessLoading() ? 'Проверяю…' : 'Проверить'}
-                        </button>
+            <FormSection step={1} title="Исходное видео" description={selectedRoute()?.meta}>
+                <FilePicker
+                    id="open-h3-source"
+                    label="Видео MP4"
+                    hint="MP4 · один файл"
+                    accept="video/mp4,.mp4"
+                    disabled={busy()}
+                    error={sourceError()}
+                    onFiles={chooseVideo}
+                />
+                <Show when={sourceVideo()} keyed>
+                    {(file) => <SelectedMedia file={file} kind="video" disabled={busy()} onRemove={() => {
+                        setSourceVideo(null)
+                        setSourceError(null)
+                        resetResult()
+                    }} />}
+                </Show>
+                <Show when={isIcRoute()}>
+                    <p class="field__help">Open-H3 IC требует число кадров 5 + 17×k: от 124 до 362 кадров при 24 fps.</p>
+                </Show>
+            </FormSection>
+
+            <Show when={promptRequired()}>
+                <FormSection step={2} title="Промт" description="Опиши, что должно сохраниться или измениться в кадре.">
+                    <div class="field">
+                        <label class="field__label" for="open-h3-prompt">Промт для маршрута</label>
+                        <textarea
+                            id="open-h3-prompt"
+                            class="textarea"
+                            value={prompt()}
+                            rows={5}
+                            disabled={busy()}
+                            placeholder="Например: сохранить лица и свет, добавить детали ткани…"
+                            onInput={(event) => setPrompt(event.currentTarget.value)}
+                        />
                     </div>
-                    <p class={`context-loop-message ${readiness()?.ready ? 'context-loop-message--ready' : 'context-loop-message--blocked'}`} role="status">
-                        {readinessError()
-                            ?? readiness()?.message
-                            ?? (props.realConnection
-                                ? 'Открой вкладку в реальном режиме для проверки локального ComfyUI.'
-                                : 'В mock-режиме readiness не запрашивается.')}
-                    </p>
-                    <Show when={readinessLoading()}>
-                        <p class="context-loop-note">Проверяю node classes, точные model choices и dotted DynamicCombo V3 fields.</p>
-                    </Show>
-                    <Show when={readinessItems(readiness()).length > 0}>
-                        <ul class="context-loop-missing">
-                            <For each={readinessItems(readiness())}>
-                                {(item) => <li>{item}</li>}
-                            </For>
-                        </ul>
-                    </Show>
-                    <Show when={props.active}>
-                        {props.renderModelBundleSetup(ROUTE_BUNDLE_IDS[route()])}
-                    </Show>
-                    <p class="context-loop-note">Workflow отправляется только в loopback ComfyUI и только при пустой известной очереди. Неизвестные схемы и неподтверждённые лицензии блокируют job.</p>
-                    <Show when={job()}>
-                        {(current) => (
-                            <div class="context-loop-job">
-                                <div class="context-loop-job__heading">
-                                    <span>{current().currentMessage}</span>
-                                    <span class={`context-loop-status-chip ${jobTone()}`}>{current().status}</span>
-                                </div>
-                                <Show when={current().progressPercent !== null}>
-                                    <progress max="100" value={current().progressPercent ?? 0} />
-                                </Show>
-                                <Show when={current().error}>
-                                    {(error) => <p role="alert">{error()}</p>}
-                                </Show>
-                                <Show when={current().resultUrl}>
-                                    {(url) => <video class="context-loop-result" controls src={url()} />}
-                                </Show>
-                            </div>
-                        )}
-                    </Show>
-                </aside>
-            </div>
-        </section>
+                </FormSection>
+            </Show>
+
+            <FormSection step={promptRequired() ? 3 : 2} title="Лицензии">
+                <label class="checkbox">
+                    <input
+                        type="checkbox"
+                        checked={licenseAcknowledged()}
+                        disabled={!real() || busy()}
+                        onChange={(event) => setLicenseAcknowledged(event.currentTarget.checked)}
+                    />
+                    <span>Я проверила применимость лицензий MiniMax H3 и производных в своей территории.</span>
+                </label>
+                <p class="field__help">Подтверждение не снимает блокировку, если отдельная лицензия веса или территория ещё не проверены.</p>
+            </FormSection>
+
+            <RunBar
+                id="open-h3-run"
+                label="Запустить H3 workflow"
+                busyLabel="Обрабатываю…"
+                busy={busy()}
+                blockedReason={blockedReason()}
+                note="Cloud API не используется: всё выполняется в локальном ComfyUI."
+                onRun={start}
+            />
+        </ToolPage>
     )
 }

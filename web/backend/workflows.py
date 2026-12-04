@@ -40,13 +40,12 @@ class H3GenerationConfig:
     max_frames: int
     frame_step: int
     frame_offset: int
-    turbo: H3Preset
     base: H3Preset
     draft: H3Preset
 
     @property
     def fps(self) -> int:
-        return self.turbo.fps
+        return self.base.fps
 
 
 H3_MIN_REFERENCE_SECONDS = 2.0
@@ -54,7 +53,7 @@ H3_DEFAULT_RESOLUTION = "standard"
 H3_RESOLUTIONS = ("standard", "draft")
 H3_MAX_REFERENCE_AUDIOS = 3  # limit of MiniMaxH3ReferenceToVideo ref_audios
 H3_MAX_REFERENCE_SECONDS = 15.0
-# Manifest asset of the H3 transformer used by the H3, Turbo and Pika tabs.
+# Manifest asset of the H3 transformer used by Pika Ref2VA.
 H3_DIFFUSION_ASSET = "h3_diffusion_ref2v_int8"
 
 
@@ -108,7 +107,7 @@ def h3_frame_count_for_duration(duration_seconds: float) -> int:
 
 def h3_resolution_size(resolution: str) -> tuple[int, int]:
     if resolution == "standard":
-        preset = H3_GENERATION_CONFIG.turbo
+        preset = H3_GENERATION_CONFIG.base
     elif resolution == "draft":
         preset = H3_GENERATION_CONFIG.draft
     else:
@@ -132,26 +131,11 @@ def _load_h3_generation_config() -> H3GenerationConfig:
     active_profile = _required_string(presets, "active_gpu_profile")
     gpu_profile = _required_mapping(gpu_profiles, active_profile)
     h3_profiles = _required_mapping(gpu_profile, "h3")
-    turbo_profile = _read_h3_preset(_required_mapping(h3_profiles, "production"))
     base_profile = _read_h3_preset(_required_mapping(h3_profiles, "hero_base"))
     draft_profile = _read_h3_preset(_required_mapping(h3_profiles, "draft"))
-    if draft_profile.fps != turbo_profile.fps:
-        raise ValueError("H3 draft preset must share the FPS of the production preset.")
-    if (
-        turbo_profile.width != base_profile.width
-        or turbo_profile.height != base_profile.height
-        or turbo_profile.fps != base_profile.fps
-        or turbo_profile.allocation != base_profile.allocation
-    ):
-        raise ValueError(
-            "H3 Turbo and base presets must share resolution, FPS and allocation."
-        )
+    if draft_profile.fps != base_profile.fps:
+        raise ValueError("H3 draft preset must share the FPS of the base preset.")
 
-    turbo_lora = _required_string(
-        _required_mapping(h3_profiles, "production"), "turbo_lora"
-    )
-    if Path(turbo_lora).name != model_filename("h3_ref2v_turbo"):
-        raise ValueError("H3 production preset Turbo LoRA must match the model lock.")
     base_lora = _required_nullable_string(
         _required_mapping(h3_profiles, "hero_base"), "turbo_lora"
     )
@@ -167,7 +151,6 @@ def _load_h3_generation_config() -> H3GenerationConfig:
         max_frames=_required_positive_int(duration, "max_frames"),
         frame_step=_required_positive_int(duration, "frame_step"),
         frame_offset=_required_nonnegative_int(duration, "frame_offset"),
-        turbo=turbo_profile,
         base=base_profile,
         draft=draft_profile,
     )
@@ -275,7 +258,6 @@ def build_h3_ref2v_prompt(
     reference_images: Sequence[str],
     reference_video: str | None,
     duration_seconds: float,
-    use_turbo_lora: bool,
     seed: int,
     max_reference_images: int = 9,
     ref_image_size: str = "match",
@@ -300,10 +282,8 @@ def build_h3_ref2v_prompt(
     if not 0 <= seed <= 18_446_744_073_709_551_615:
         raise ValueError("Seed вне диапазона ComfyUI.")
 
-    selected_preset = (
-        H3_GENERATION_CONFIG.turbo if use_turbo_lora else H3_GENERATION_CONFIG.base
-    )
-    model_path: JsonValue = ["6", 0] if use_turbo_lora else ["5", 0]
+    selected_preset = H3_GENERATION_CONFIG.base
+    model_path: JsonValue = ["5", 0]
     graph: ComfyPrompt = {
         "1": _node(
             "UNETLoaderDisTorch2MultiGPU",
@@ -426,16 +406,6 @@ def build_h3_ref2v_prompt(
             },
         ),
     }
-
-    if use_turbo_lora:
-        graph["6"] = _node(
-            "LoraLoaderModelOnly",
-            {
-                "model": ["5", 0],
-                "lora_name": model_filename("h3_ref2v_turbo"),
-                "strength_model": 1.0,
-            },
-        )
 
     for index, filename in enumerate(reference_images, start=1):
         node_id = str(20 + index)

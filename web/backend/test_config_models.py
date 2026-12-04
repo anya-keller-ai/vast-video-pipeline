@@ -193,7 +193,6 @@ class ModelManifestTests(unittest.TestCase):
             set(bundles_by_id),
             {
                 "h3_base",
-                "h3_turbo",
                 "seedvr2_upscale",
                 "pika_h3_flex_ref2va",
                 "flashvsr_plus_turbo",

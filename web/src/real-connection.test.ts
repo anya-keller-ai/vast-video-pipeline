@@ -1,24 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createInitialReadiness, getDownloadedBytes } from './model-readiness'
 import {
     getRuntimeConfig,
     parseContextLoopReadiness,
     parseOpenH3Readiness,
     parseJob,
-    parseReadiness,
     runRealContextLoop,
     runRealJob,
     runRealOpenH3,
-    runRealReadiness,
 } from './real-connection'
-
-function readySnapshot() {
-    const snapshot = createInitialReadiness()
-    return {
-        ...snapshot, phase: 'ready', comfyUi: 'ready',
-        models: snapshot.models.map((model) => ({ ...model, status: 'ready', progress: 100, downloadedBytes: model.bytes })),
-    }
-}
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -111,19 +100,6 @@ describe('real connection boundary', () => {
         expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/context-loop/readiness?workflow=masked_video_inpaint')
     })
 
-    it('accepts checked readiness and exact server byte counts', () => {
-        const snapshot = parseReadiness(readySnapshot())
-        expect(snapshot.phase).toBe('ready')
-        expect(getDownloadedBytes(snapshot.models)).toBe(snapshot.models.reduce((sum, model) => sum + model.bytes, 0))
-    })
-
-    it('rejects stale or malformed model manifests', () => {
-        const snapshot = readySnapshot()
-        expect(() => parseReadiness({ ...snapshot, models: [] })).toThrow('Манифест')
-        expect(() => parseReadiness({ ...snapshot, phase: 'unknown' })).toThrow('фаза')
-        expect(() => parseReadiness({ ...snapshot, models: snapshot.models.map((model) => ({ ...model, downloadedBytes: -1 })) })).toThrow('байтов')
-    })
-
     it('does not invent an overall percentage for a node without measured progress', () => {
         const job = parseJob({
             id: 'job', status: 'running', currentMessage: 'Loading a model', filename: 'video.mp4',
@@ -177,13 +153,5 @@ describe('real connection boundary', () => {
             durationSeconds: 5, resolution: 'standard', seed: 42, refImageSize: 'match', draftToFull: true,
         }, vi.fn(), new AbortController().signal)).rejects.toThrow('готовый draft MP4')
         expect(fetchMock).not.toHaveBeenCalled()
-    })
-
-    it('uses checked readiness from a real-mode API without timers or simulated models', async () => {
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(readySnapshot()))))
-        const update = vi.fn()
-        await runRealReadiness(update, new AbortController().signal)
-        expect(update).toHaveBeenCalledOnce()
-        expect(update).toHaveBeenCalledWith(expect.objectContaining({ phase: 'ready' }))
     })
 })

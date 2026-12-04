@@ -1,5 +1,9 @@
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
-import type { JSX } from 'solid-js'
+import { isAbortError, isJobBusy, realProgressView } from './job-runner'
+import { validateVideoFile } from './mock-pipeline'
+import type { ModelBundleController } from './model-bundle-controller'
+import { ModelsCard } from './ModelsCard'
+import { downloadVerified } from './parallel-download'
 import {
     cancelRealJob,
     getContextLoopReadiness,
@@ -7,31 +11,26 @@ import {
     resumeRealJob,
     runRealContextLoop,
 } from './real-connection'
-import { downloadVerified } from './parallel-download'
-import type {
-    ContextLoopReadiness,
-    ContextLoopWorkflow,
-    RealJobProgress,
-} from './real-connection'
-import { validateVideoFile } from './mock-pipeline'
+import type { ContextLoopReadiness, ContextLoopWorkflow, RealJobProgress } from './real-connection'
+import { ResultPanel } from './ResultPanel'
+import { ToolPage } from './ToolPage'
+import { toolById } from './tools'
+import { FilePicker, FormSection, Notice, RadioCards, RunBar, SelectedMedia, buttonStyles } from './ui'
 
-interface ContextLoopWorkbenchProps {
-    active: boolean
-    realConnection: boolean
-    renderModelBundleSetup: (bundleId: string) => JSX.Element
-}
+const PROMPT_LIMIT = 8_000
+const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.m4v'
+const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp'
+const JOB_STORAGE_KEY = 'context-loop.job-id'
 
 const WORKFLOW_BUNDLE_IDS: Record<ContextLoopWorkflow, string> = {
     masked_video_inpaint: 'context_loop_masked_video_inpaint',
     ref2v_masked_video_inpaint: 'context_loop_ref2v_masked_video_inpaint',
 }
 
-const WORKFLOW_OPTIONS: readonly { value: ContextLoopWorkflow; label: string }[] = [
-    { value: 'masked_video_inpaint', label: 'Masked Video Inpaint' },
-    { value: 'ref2v_masked_video_inpaint', label: 'Ref2V Masked Video Inpaint' },
-]
-
-const JOB_STORAGE_KEY = 'context-loop.job-id'
+const WORKFLOW_OPTIONS = [
+    { value: 'masked_video_inpaint', title: 'Masked Video Inpaint', description: 'Перерисовка по маске только из промта.' },
+    { value: 'ref2v_masked_video_inpaint', title: 'Ref2V Masked Video Inpaint', description: 'То же, плюс изображение-референс внешнего вида.' },
+] as const
 
 function storedJobId(): string | null {
     try {
@@ -53,21 +52,13 @@ function rememberJobId(jobId: string | null): void {
     }
 }
 
-function isAbortError(error: unknown): boolean {
-    return error instanceof DOMException && error.name === 'AbortError'
-}
-
 function isSupportedImage(file: File): boolean {
     const extension = file.name.split('.').at(-1)?.toLowerCase()
     return ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
         || ['png', 'jpg', 'jpeg', 'webp'].includes(extension ?? '')
 }
 
-function createProgress(
-    status: RealJobProgress['status'],
-    currentMessage: string,
-    error: string | null = null,
-): RealJobProgress {
+function localProgress(status: RealJobProgress['status'], currentMessage: string, error: string | null = null): RealJobProgress {
     return {
         id: null,
         status,
@@ -81,7 +72,8 @@ function createProgress(
     }
 }
 
-export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
+export function ContextLoopWorkbench(props: { active: boolean; models: ModelBundleController }) {
+    const real = () => props.models.realConnection() === true
     const [workflow, setWorkflow] = createSignal<ContextLoopWorkflow>('masked_video_inpaint')
     const [sourceVideo, setSourceVideo] = createSignal<File | null>(null)
     const [maskVideo, setMaskVideo] = createSignal<File | null>(null)
@@ -94,36 +86,44 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
     const [maskError, setMaskError] = createSignal<string | null>(null)
     const [referenceError, setReferenceError] = createSignal<string | null>(null)
     const [job, setJob] = createSignal<RealJobProgress | null>(null)
+    const [startedAtMs, setStartedAtMs] = createSignal<number | null>(null)
+    const [finishedAtMs, setFinishedAtMs] = createSignal<number | null>(null)
     const [cancelPending, setCancelPending] = createSignal(false)
     const [downloadError, setDownloadError] = createSignal<string | null>(null)
     let readinessController: AbortController | null = null
     let jobController: AbortController | null = null
+    let recoveryAttempted = false
 
-    const busy = () => {
-        const status = job()?.status
-        return status === 'uploading' || status === 'queued' || status === 'running'
-    }
+    const busy = () => isJobBusy(job()?.status ?? 'idle')
     const needsReference = () => workflow() === 'ref2v_masked_video_inpaint'
-    const canRun = () => props.realConnection
-        && readiness()?.ready === true
-        && sourceVideo() !== null
-        && maskVideo() !== null
-        && prompt().trim().length > 0
-        && sourceError() === null
-        && maskError() === null
-        && referenceError() === null
-        && (!needsReference() || referenceImage() !== null)
-        && !busy()
 
-    const refreshReadiness = async (selectedWorkflow: ContextLoopWorkflow) => {
-        if (!props.realConnection) return
+    const trackJob = (progress: RealJobProgress) => {
+        setJob(progress)
+        if (progress.id !== null) {
+            rememberJobId(progress.id)
+        }
+    }
+
+    const blockedReason = (): string | null => {
+        if (!real()) return 'Context Loop работает только с реальным backend: демо-режим не запускает inference.'
+        if (readinessLoading()) return 'Проверяю узлы, модели и очередь ComfyUI…'
+        if (readiness()?.ready !== true) return 'Workflow ещё не готов — смотри проверку в правой колонке.'
+        if (sourceVideo() === null) return 'Добавь исходное видео.'
+        if (maskVideo() === null) return 'Добавь видеомаску.'
+        if (needsReference() && referenceImage() === null) return 'Добавь изображение-референс.'
+        if (prompt().trim().length === 0) return 'Опиши, что нарисовать в белой области.'
+        return null
+    }
+
+    const refreshReadiness = async (selected: ContextLoopWorkflow) => {
+        if (!real()) return
         readinessController?.abort()
         const controller = new AbortController()
         readinessController = controller
         setReadinessLoading(true)
         setReadinessError(null)
         try {
-            setReadiness(await getContextLoopReadiness(selectedWorkflow, controller.signal))
+            setReadiness(await getContextLoopReadiness(selected, controller.signal))
         } catch (error: unknown) {
             if (!isAbortError(error)) {
                 setReadiness(null)
@@ -138,34 +138,36 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
     }
 
     createEffect(() => {
-        if (props.active && props.realConnection) {
+        if (props.active && real()) {
             void refreshReadiness(workflow())
         }
+    })
 
-        createEffect(() => {
-            if (!props.active || !props.realConnection || jobController !== null) return
-            const jobId = storedJobId()
-            if (jobId === null) return
-            const controller = new AbortController()
-            jobController = controller
-            void getRealJob(jobId, controller.signal)
-                .then((progress) => {
-                    setJob(progress)
-                    if (progress.status === 'queued' || progress.status === 'running') {
-                        return resumeRealJob(progress, setJob, controller.signal).then((final) => setJob(final))
-                    }
-                    return undefined
-                })
-                .catch((error: unknown) => {
-                    if (!isAbortError(error)) {
-                        rememberJobId(null)
-                        setJob(null)
-                    }
-                })
-                .finally(() => {
-                    if (jobController === controller) jobController = null
-                })
-        })
+    // Restores the last job after a page reload so a finished result is not lost.
+    createEffect(() => {
+        if (!props.active || !real() || recoveryAttempted || jobController !== null) return
+        recoveryAttempted = true
+        const jobId = storedJobId()
+        if (jobId === null) return
+        const controller = new AbortController()
+        jobController = controller
+        void getRealJob(jobId, controller.signal)
+            .then((progress) => {
+                setJob(progress)
+                if (progress.status === 'queued' || progress.status === 'running') {
+                    return resumeRealJob(progress, setJob, controller.signal).then((final) => setJob(final))
+                }
+                return undefined
+            })
+            .catch((error: unknown) => {
+                if (!isAbortError(error)) {
+                    rememberJobId(null)
+                    setJob(null)
+                }
+            })
+            .finally(() => {
+                if (jobController === controller) jobController = null
+            })
     })
 
     onCleanup(() => {
@@ -173,22 +175,38 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
         jobController?.abort()
     })
 
-    const chooseVideo = (kind: 'source' | 'mask', files: FileList | null) => {
-        const file = files?.item(0)
-        if (file === null || file === undefined) return
+    const resetResult = () => {
+        if (busy()) return
+        setJob(null)
+        setStartedAtMs(null)
+        setFinishedAtMs(null)
+        setDownloadError(null)
+    }
+
+    const chooseVideo = (kind: 'source' | 'mask', files: File[]) => {
+        const file = files[0]
+        if (file === undefined) return
         const error = validateVideoFile(file)
         if (kind === 'source') {
             setSourceError(error)
-            setSourceVideo(error === null ? file : null)
+            if (error === null) setSourceVideo(file)
         } else {
             setMaskError(error)
-            setMaskVideo(error === null ? file : null)
+            if (error === null) setMaskVideo(file)
         }
-        setJob(null)
+        resetResult()
     }
 
-    const saveVerifiedResult = async (url: string | null, filename: string) => {
-        if (url === null) return
+    const chooseReference = (files: File[]) => {
+        const file = files[0]
+        if (file === undefined) return
+        const valid = isSupportedImage(file)
+        setReferenceError(valid ? null : 'Референс должен быть PNG, JPEG или WebP.')
+        if (valid) setReferenceImage(file)
+        resetResult()
+    }
+
+    const saveVerifiedResult = async (url: string, filename: string) => {
         setDownloadError(null)
         try {
             const { blob } = await downloadVerified(url)
@@ -206,32 +224,35 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
     const start = () => {
         const source = sourceVideo()
         const mask = maskVideo()
-        const reference = referenceImage()
-        if (!canRun() || source === null || mask === null) return
+        if (blockedReason() !== null || busy() || source === null || mask === null) return
         const controller = new AbortController()
         jobController = controller
         setCancelPending(false)
-        setJob(createProgress('uploading', 'Подготавливаю передачу файлов.'))
+        setDownloadError(null)
+        setStartedAtMs(Date.now())
+        setFinishedAtMs(null)
         rememberJobId(null)
+        setJob(localProgress('uploading', 'Подготавливаю передачу файлов.'))
         void runRealContextLoop({
             workflow: workflow(),
             sourceVideo: source,
             maskVideo: mask,
-            referenceImage: reference,
+            referenceImage: needsReference() ? referenceImage() : null,
             prompt: prompt(),
-        }, setJob, controller.signal)
-            .then((progress) => setJob(progress))
+        }, trackJob, controller.signal)
+            .then(trackJob)
             .catch((error: unknown) => {
                 if (isAbortError(error)) {
-                    setJob(createProgress('cancelled', 'Передача остановлена.'))
+                    setJob(localProgress('cancelled', 'Передача остановлена.'))
                 } else {
                     const message = error instanceof Error ? error.message : 'Не удалось выполнить Context Loop.'
-                    setJob(createProgress('error', message, message))
+                    setJob(localProgress('error', message, message))
                 }
             })
             .finally(() => {
                 if (jobController === controller) jobController = null
                 setCancelPending(false)
+                setFinishedAtMs(Date.now())
             })
     }
 
@@ -246,253 +267,190 @@ export function ContextLoopWorkbench(props: ContextLoopWorkbenchProps) {
         void cancelRealJob(current.id)
             .then((progress) => setJob(progress))
             .catch((error: unknown) => {
-                const message = error instanceof Error ? error.message : 'Не удалось отменить job.'
+                const message = error instanceof Error ? error.message : 'Не удалось отменить задачу.'
                 setJob((state) => state === null ? state : { ...state, error: message })
             })
             .finally(() => setCancelPending(false))
     }
 
-    const statusTone = () => {
-        const current = job()?.status
-        return current === 'complete' ? 'ready'
-            : current === 'error' || current === 'cancelled' ? 'error'
-                : current === 'running' || current === 'queued' || current === 'uploading' ? 'active'
-                    : 'waiting'
-    }
+    const resultUrl = () => job()?.resultUrl ?? null
 
     return (
-        <section
-            id="context-loop-panel"
-            class="context-loop-panel"
-            role="tabpanel"
-            aria-labelledby="family-tab-context-loop"
-            hidden={!props.active}
-        >
-            <div class="context-loop-heading">
-                <div>
-                    <p class="section-kicker">Pinned ComfyUI workflow</p>
-                    <h2>Context Loop</h2>
-                    <p>Видеомаска задаёт, где перерисовывать кадры: белое — заменить, чёрное — сохранить.</p>
-                </div>
-                <span class="context-loop-version">H3 · 24 FPS</span>
-            </div>
-
-            <div class="context-loop-layout">
-                <div class="context-loop-form">
-                    <label class="context-loop-field" for="context-loop-workflow">
-                        <span class="context-loop-label">Режим</span>
-                        <select
-                            id="context-loop-workflow"
-                            value={workflow()}
-                            disabled={busy()}
-                            onChange={(event) => {
-                                const next = event.currentTarget.value as ContextLoopWorkflow
-                                setWorkflow(next)
-                                if (next === 'masked_video_inpaint') setReferenceImage(null)
-                                setReadiness(null)
-                                setJob(null)
-                            }}
-                        >
-                            <For each={WORKFLOW_OPTIONS}>
-                                {(option) => <option value={option.value}>{option.label}</option>}
-                            </For>
-                        </select>
-                    </label>
-
-                    <div class="context-loop-file-grid">
-                        <div class="context-loop-file">
-                            <label for="context-loop-source">
-                                <span class="context-loop-label">Исходное видео</span>
-                                <span class="context-loop-file__name">{sourceVideo()?.name ?? 'Выберите видео с аудиодорожкой'}</span>
-                            </label>
-                            <input
-                                id="context-loop-source"
-                                type="file"
-                                accept="video/mp4,video/webm,video/quicktime,.m4v"
-                                disabled={busy()}
-                                onChange={(event) => {
-                                    chooseVideo('source', event.currentTarget.files)
-                                    event.currentTarget.value = ''
-                                }}
-                            />
-                            <Show when={sourceError()}>{(error) => <span class="field-error">{error()}</span>}</Show>
-                            <Show when={sourceVideo() !== null}>
-                                <button type="button" class="context-loop-remove" disabled={busy()} onClick={() => {
-                                    setSourceVideo(null)
-                                    setSourceError(null)
-                                    setJob(null)
-                                }}>Убрать</button>
-                            </Show>
-                        </div>
-                        <div class="context-loop-file">
-                            <label for="context-loop-mask">
-                                <span class="context-loop-label">Mask-video</span>
-                                <span class="context-loop-file__name">{maskVideo()?.name ?? 'Синхронное чёрно-белое видео'}</span>
-                            </label>
-                            <input
-                                id="context-loop-mask"
-                                type="file"
-                                accept="video/mp4,video/webm,video/quicktime,.m4v"
-                                disabled={busy()}
-                                onChange={(event) => {
-                                    chooseVideo('mask', event.currentTarget.files)
-                                    event.currentTarget.value = ''
-                                }}
-                            />
-                            <Show when={maskError()}>{(error) => <span class="field-error">{error()}</span>}</Show>
-                            <Show when={maskVideo() !== null}>
-                                <button type="button" class="context-loop-remove" disabled={busy()} onClick={() => {
-                                    setMaskVideo(null)
-                                    setMaskError(null)
-                                    setJob(null)
-                                }}>Убрать</button>
-                            </Show>
-                        </div>
-                    </div>
-
-                    <Show when={needsReference()}>
-                        <div class="context-loop-file context-loop-file--reference">
-                            <label for="context-loop-reference">
-                                <span class="context-loop-label">Изображение-референс · Ref2V</span>
-                                <span class="context-loop-file__name">{referenceImage()?.name ?? 'PNG, JPEG или WebP'}</span>
-                            </label>
-                            <input
-                                id="context-loop-reference"
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-                                disabled={busy()}
-                                onChange={(event) => {
-                                    const file = event.currentTarget.files?.item(0) ?? null
-                                    const valid = file === null || isSupportedImage(file)
-                                    setReferenceError(valid ? null : 'Референс должен быть PNG, JPEG или WebP.')
-                                    setReferenceImage(valid ? file : null)
-                                    setJob(null)
-                                    event.currentTarget.value = ''
-                                }}
-                            />
-                            <Show when={referenceError()}>{(error) => <span class="field-error">{error()}</span>}</Show>
-                            <Show when={referenceImage() !== null}>
-                                <button type="button" class="context-loop-remove" disabled={busy()} onClick={() => {
-                                    setReferenceImage(null)
-                                    setReferenceError(null)
-                                    setJob(null)
-                                }}>Убрать</button>
-                            </Show>
-                        </div>
-                    </Show>
-
-                    <label class="context-loop-field" for="context-loop-prompt">
-                        <span class="context-loop-label">Что изменить</span>
-                        <textarea
-                            id="context-loop-prompt"
-                            value={prompt()}
-                            maxLength={8000}
-                            rows={5}
-                            disabled={busy()}
-                            placeholder="Опиши желаемое изменение в выделенной белым области…"
-                            onInput={(event) => {
-                                setPrompt(event.currentTarget.value)
-                                setJob(null)
-                            }}
-                        />
-                        <span class="context-loop-counter">{prompt().length} / 8 000</span>
-                    </label>
-
-                    <div class="context-loop-actions">
-                        <button
-                            type="button"
-                            class="context-loop-button context-loop-button--primary"
-                            disabled={!canRun()}
-                            onClick={start}
-                        >
-                            Запустить Context Loop
-                        </button>
-                        <Show when={busy()}>
+        <ToolPage
+            tool={toolById('context-loop')}
+            active={props.active}
+            panelId="tool-context-loop"
+            aside={
+                <>
+                    <section class="card" aria-label="Проверка workflow">
+                        <header class="card__header">
+                            <h2 class="card__title">Проверка workflow</h2>
                             <button
                                 type="button"
-                                class="context-loop-button"
-                                disabled={cancelPending()}
-                                onClick={cancel}
+                                class={buttonStyles({ tone: 'quiet', size: 'small' })}
+                                disabled={!real() || readinessLoading() || busy()}
+                                onClick={() => void refreshReadiness(workflow())}
                             >
-                                {cancelPending() ? 'Отменяю…' : 'Отменить job'}
+                                {readinessLoading() ? 'Проверяю…' : 'Проверить'}
                             </button>
+                        </header>
+                        <Show when={real()} fallback={
+                            <p class="card__muted" role="status">В демо-режиме проверка не запрашивается: Context Loop запускается только на реальном backend.</p>
+                        }>
+                            <Show when={readinessLoading()}>
+                                <p class="card__muted" role="status">Проверяю закреплённые узлы, точные имена моделей и очередь ComfyUI…</p>
+                            </Show>
+                            <Show when={readinessError()}>
+                                {(error) => <Notice tone="danger" role="alert">{error()}</Notice>}
+                            </Show>
+                            <Show when={readiness()}>
+                                {(snapshot) => (
+                                    <>
+                                        <Notice tone={snapshot().ready ? 'success' : 'warning'} role="status">{snapshot().message}</Notice>
+                                        <Show when={snapshot().missingNodes.length + snapshot().missingModels.length > 0}>
+                                            <ul class="issue-list">
+                                                <For each={snapshot().missingNodes}>{(node) => <li>Узел: {node}</li>}</For>
+                                                <For each={snapshot().missingModels}>{(model) => <li>Модель: {model}</li>}</For>
+                                            </ul>
+                                        </Show>
+                                    </>
+                                )}
+                            </Show>
+                        </Show>
+                    </section>
+                    <ModelsCard bundleId={WORKFLOW_BUNDLE_IDS[workflow()]} models={props.models} />
+                    <ResultPanel
+                        label="Результат Context Loop"
+                        emptyHint="Здесь появится перерисованное видео."
+                        view={realProgressView(job(), { startedAtMs: startedAtMs(), finishedAtMs: finishedAtMs(), cancelling: cancelPending() })}
+                        onCancel={cancel}
+                        onDownload={resultUrl() === null ? undefined : () => {
+                            const url = resultUrl()
+                            if (url !== null) void saveVerifiedResult(url, job()?.filename ?? 'context-loop.mp4')
+                        }}
+                        downloadError={downloadError()}
+                    />
+                </>
+            }
+        >
+            <RadioCards
+                name="context-loop-workflow"
+                legend="Режим"
+                options={WORKFLOW_OPTIONS}
+                value={workflow()}
+                disabled={busy()}
+                columns={2}
+                onChange={(next) => {
+                    setWorkflow(next)
+                    if (next === 'masked_video_inpaint') {
+                        setReferenceImage(null)
+                        setReferenceError(null)
+                    }
+                    setReadiness(null)
+                    resetResult()
+                }}
+            />
+
+            <FormSection
+                step={1}
+                title="Видео и маска"
+                description="Исходник и маска совпадают по размеру, FPS и числу кадров. В исходнике должна быть звуковая дорожка."
+            >
+                <div class="field-grid">
+                    <div class="field-stack">
+                        <FilePicker
+                            id="context-loop-source"
+                            label="Исходное видео"
+                            hint="MP4, WebM или MOV, со звуком"
+                            accept={VIDEO_ACCEPT}
+                            disabled={busy()}
+                            error={sourceError()}
+                            onFiles={(files) => chooseVideo('source', files)}
+                        />
+                        <Show when={sourceVideo()} keyed>
+                            {(file) => <SelectedMedia file={file} kind="video" disabled={busy()} onRemove={() => {
+                                setSourceVideo(null)
+                                setSourceError(null)
+                                resetResult()
+                            }} />}
+                        </Show>
+                    </div>
+                    <div class="field-stack">
+                        <FilePicker
+                            id="context-loop-mask"
+                            label="Видеомаска"
+                            hint="Чёрно-белое: белое перерисовать"
+                            accept={VIDEO_ACCEPT}
+                            disabled={busy()}
+                            error={maskError()}
+                            onFiles={(files) => chooseVideo('mask', files)}
+                        />
+                        <Show when={maskVideo()} keyed>
+                            {(file) => <SelectedMedia file={file} kind="video" disabled={busy()} onRemove={() => {
+                                setMaskVideo(null)
+                                setMaskError(null)
+                                resetResult()
+                            }} />}
                         </Show>
                     </div>
                 </div>
-
-                <aside class="context-loop-status" aria-label="Готовность и результат Context Loop">
-                    <div class="context-loop-status__heading">
-                        <div>
-                            <p class="section-kicker">Проверка перед запуском</p>
-                            <h3>Состояние workflow</h3>
-                        </div>
-                        <button
-                            type="button"
-                            class="context-loop-refresh"
-                            disabled={!props.realConnection || readinessLoading() || busy()}
-                            onClick={() => void refreshReadiness(workflow())}
-                        >
-                            {readinessLoading() ? 'Проверяю…' : 'Проверить'}
-                        </button>
-                    </div>
-                    <Show when={!props.realConnection}>
-                        <p class="context-loop-message" role="status">Доступно только при REAL_CONNECTION=true. Mock не запускает inference и не скачивает модели.</p>
-                    </Show>
-                    <Show when={props.realConnection && readinessLoading()}>
-                        <p class="context-loop-message" role="status">Проверяю pinned узлы, точные имена моделей и очередь ComfyUI…</p>
-                    </Show>
-                    <Show when={readinessError()}>
-                        {(error) => <p class="context-loop-message context-loop-message--error" role="alert">{error()}</p>}
-                    </Show>
-                    <Show when={readiness()}>
-                        {(snapshot) => (
-                            <>
-                                <p class={`context-loop-message context-loop-message--${snapshot().ready ? 'ready' : 'blocked'}`} role="status">{snapshot().message}</p>
-                                <Show when={snapshot().missingNodes.length > 0}>
-                                    <p class="context-loop-missing"><strong>Узлы:</strong> {snapshot().missingNodes.join(', ')}</p>
-                                </Show>
-                                <Show when={snapshot().missingModels.length > 0}>
-                                    <p class="context-loop-missing"><strong>Модели:</strong> {snapshot().missingModels.join(', ')}</p>
-                                </Show>
-                            </>
-                        )}
-                    </Show>
-                    <Show when={props.active}>
-                        {props.renderModelBundleSetup(WORKFLOW_BUNDLE_IDS[workflow()])}
-                    </Show>
-                    <p class="context-loop-note">Source и mask-video должны совпадать по размеру, FPS и числу кадров. Source должен содержать аудио. После приведения к 24 FPS длина — сетка H3 17k+5.</p>
-
-                    <Show when={job()}>
-                        {(current) => (
-                            <div class="context-loop-job" aria-live="polite">
-                                <div class="context-loop-job__heading">
-                                    <span class={`context-loop-status-chip context-loop-status-chip--${statusTone()}`}>
-                                        {current().status === 'complete' ? 'Готово'
-                                            : current().status === 'error' ? 'Ошибка'
-                                                : current().status === 'cancelled' ? 'Отменено'
-                                                    : current().status === 'uploading' ? 'Загрузка'
-                                                        : current().status === 'running' ? 'Выполняется' : 'В очереди'}
-                                    </span>
-                                    <Show when={current().progressPercent !== null}>
-                                        <span>{current().progressPercent}%</span>
-                                    </Show>
-                                </div>
-                                <p>{current().currentMessage}</p>
-                                <Show when={current().progressPercent !== null}>
-                                    <progress max="100" value={current().progressPercent ?? 0} aria-label="Прогресс Context Loop" />
-                                </Show>
-                                <Show when={current().resultUrl !== null}>
-                                    <video class="context-loop-result" controls preload="metadata" src={current().resultUrl ?? undefined} aria-label="Результат Context Loop" />
-                                    <button type="button" class="context-loop-download" onClick={() => void saveVerifiedResult(current().resultUrl, current().filename)}>Скачать {current().filename}</button>
-                                    <Show when={downloadError()}>
-                                        {(message) => <p class="context-loop-message context-loop-message--error" role="alert">{message()}</p>}
-                                    </Show>
-                                </Show>
+                <Show when={needsReference()}>
+                    <FilePicker
+                        id="context-loop-reference"
+                        label="Изображение-референс"
+                        hint="PNG, JPEG или WebP · один файл"
+                        accept={IMAGE_ACCEPT}
+                        disabled={busy()}
+                        error={referenceError()}
+                        onFiles={chooseReference}
+                    />
+                    <Show when={referenceImage()}>
+                        {(file) => (
+                            <div class="media-item media-item--file">
+                                <p class="media-item__name" title={file().name}>{file().name}</p>
+                                <button class={buttonStyles({ tone: 'quiet', size: 'small' })} type="button" disabled={busy()} aria-label={`Удалить ${file().name}`} onClick={() => {
+                                    setReferenceImage(null)
+                                    setReferenceError(null)
+                                    resetResult()
+                                }}>Убрать</button>
                             </div>
                         )}
                     </Show>
-                </aside>
-            </div>
-        </section>
+                </Show>
+            </FormSection>
+
+            <FormSection step={2} title="Что изменить">
+                <div class="field">
+                    <div class="field__header">
+                        <label class="field__label" for="context-loop-prompt">Промт</label>
+                        <span class="field__count">{prompt().length} / {PROMPT_LIMIT.toLocaleString('ru-RU')}</span>
+                    </div>
+                    <textarea
+                        id="context-loop-prompt"
+                        class="textarea"
+                        value={prompt()}
+                        maxLength={PROMPT_LIMIT}
+                        rows={5}
+                        disabled={busy()}
+                        placeholder="Опиши, что должно появиться в белой области маски…"
+                        onInput={(event) => {
+                            setPrompt(event.currentTarget.value)
+                            resetResult()
+                        }}
+                    />
+                    <p class="field__help">После приведения к 24 fps длина клипа подгоняется под сетку H3: 17×k+5 кадров.</p>
+                </div>
+            </FormSection>
+
+            <RunBar
+                id="context-loop-run"
+                label="Запустить Context Loop"
+                busyLabel="Обрабатываю…"
+                busy={busy()}
+                blockedReason={blockedReason()}
+                note="Файлы уходят только в локальный ComfyUI."
+                onRun={start}
+            />
+        </ToolPage>
     )
 }

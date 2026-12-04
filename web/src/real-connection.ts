@@ -1,6 +1,4 @@
 import type { H3Resolution } from './h3-generation'
-import { REQUIRED_MODEL_FILES } from './model-readiness'
-import type { ReadinessListener, ReadinessSnapshot } from './model-readiness'
 
 export interface RuntimeConfig {
     realConnection: boolean
@@ -73,12 +71,7 @@ interface GuideOptions {
     guides?: readonly { file: File; frame: number }[]
 }
 
-export type RealJobOptions = (RealJobMediaOptions & GuideOptions & {
-    mode: 'generation'
-    durationSeconds: number
-    resolution: H3Resolution
-    turboLora: boolean
-}) | (RealJobMediaOptions & {
+export type RealJobOptions = (RealJobMediaOptions & {
     mode: 'upscale'
     scale: 2 | 4
     model: SeedVrModel
@@ -111,23 +104,6 @@ export async function getRuntimeConfig(signal: AbortSignal): Promise<RuntimeConf
         throw new Error('Backend не вернул корректный REAL_CONNECTION.')
     }
     return { realConnection: data.realConnection }
-}
-
-export async function runRealReadiness(onUpdate: ReadinessListener, signal: AbortSignal): Promise<void> {
-    let snapshot = parseReadiness(await requestJson('/api/readiness/start', signal, { method: 'POST' }))
-    onUpdate(snapshot)
-    while (snapshot.phase !== 'ready') {
-        if (snapshot.phase === 'error') {
-            throw new Error(snapshot.currentMessage)
-        }
-        await waitForPoll(signal)
-        snapshot = parseReadiness(await requestJson('/api/readiness', signal))
-        onUpdate(snapshot)
-    }
-}
-
-export async function cancelRealReadiness(): Promise<void> {
-    await requestJson('/api/readiness/cancel', new AbortController().signal, { method: 'POST' })
 }
 
 export async function runRealJob(
@@ -170,7 +146,7 @@ export async function runRealJob(
             uploadedIds.push(draftVideoId)
         }
         const guides: { imageId: string; frame: number }[] = []
-        if (options.mode === 'generation' || options.mode === 'pika') {
+        if (options.mode === 'pika') {
             for (const guide of options.guides ?? []) {
                 const id = await uploadFile(guide.file, onUpdate, signal)
                 guides.push({ imageId: id, frame: guide.frame })
@@ -178,7 +154,7 @@ export async function runRealJob(
             }
         }
         const guidesBody = guides.length === 0 ? {} : { guides }
-        const body = options.mode === 'generation'
+        const body = options.mode === 'pika'
             ? {
                 mode: options.mode,
                 prompt: options.prompt,
@@ -186,32 +162,20 @@ export async function runRealJob(
                 referenceVideoId: videoId,
                 durationSeconds: options.durationSeconds,
                 resolution: options.resolution,
-                turboLora: options.turboLora,
+                seed: options.seed,
+                refImageSize: options.refImageSize,
+                draftToFull: options.draftToFull ?? false,
+                draftVideoId,
                 referenceAudioIds: audioIds,
                 ...guidesBody,
             }
-            : options.mode === 'pika'
-                ? {
-                    mode: options.mode,
-                    prompt: options.prompt,
-                    referenceImageIds: imageIds,
-                    referenceVideoId: videoId,
-                    durationSeconds: options.durationSeconds,
-                    resolution: options.resolution,
-                    seed: options.seed,
-                    refImageSize: options.refImageSize,
-                    draftToFull: options.draftToFull ?? false,
-                    draftVideoId,
-                    referenceAudioIds: audioIds,
-                    ...guidesBody,
-                }
-                : options.mode === 'interpolate'
-                    ? { mode: options.mode, videoId, model: options.model, multiplier: options.multiplier }
-                    : options.mode === 'upscale_model'
-                        ? { mode: options.mode, videoId, model: options.model }
-                        : options.mode === 'flashvsr'
-                            ? { mode: options.mode, videoId, scale: options.scale, variant: options.variant }
-                            : { mode: options.mode, videoId, scale: options.scale, model: options.model, batchSize: options.batchSize, temporalOverlap: options.temporalOverlap }
+            : options.mode === 'interpolate'
+                ? { mode: options.mode, videoId, model: options.model, multiplier: options.multiplier }
+                : options.mode === 'upscale_model'
+                    ? { mode: options.mode, videoId, model: options.model }
+                    : options.mode === 'flashvsr'
+                        ? { mode: options.mode, videoId, scale: options.scale, variant: options.variant }
+                        : { mode: options.mode, videoId, scale: options.scale, model: options.model, batchSize: options.batchSize, temporalOverlap: options.temporalOverlap }
         const initialJob = parseJob(await requestJson('/api/jobs', signal, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         }))
@@ -298,45 +262,6 @@ export async function runRealContextLoop(
 export async function cancelRealJob(jobId: string): Promise<RealJobProgress> {
     const data = await requestJson(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, new AbortController().signal, { method: 'POST' })
     return parseJob(data)
-}
-
-export function parseReadiness(value: unknown): ReadinessSnapshot {
-    if (!isRecord(value) || !Array.isArray(value.models) || typeof value.currentMessage !== 'string') {
-        throw new Error('Некорректный ответ готовности Vast.')
-    }
-    const phase = value.phase
-    const comfyUi = value.comfyUi
-    if (phase !== 'starting' && phase !== 'downloading' && phase !== 'verifying'
-        && phase !== 'starting-comfyui' && phase !== 'ready' && phase !== 'error') {
-        throw new Error('Неизвестная фаза готовности Vast.')
-    }
-    if (comfyUi !== 'waiting' && comfyUi !== 'starting' && comfyUi !== 'ready') {
-        throw new Error('Неизвестный статус ComfyUI.')
-    }
-    const models: unknown[] = value.models
-    if (models.length !== REQUIRED_MODEL_FILES.length) {
-        throw new Error('Манифест браузера не совпадает с backend; обнови страницу.')
-    }
-    return {
-        phase, comfyUi, currentMessage: value.currentMessage,
-        models: REQUIRED_MODEL_FILES.map((model) => {
-            const raw = models.find((candidate) => isRecord(candidate) && candidate.id === model.id)
-            if (!isRecord(raw) || raw.bytes !== model.bytes || raw.sha256 !== model.sha256
-                || raw.target !== model.target || !isPercent(raw.progress)) {
-                throw new Error('Манифест браузера не совпадает с backend; обнови страницу.')
-            }
-            const status = raw.status
-            if (status !== 'waiting' && status !== 'downloading' && status !== 'verifying' && status !== 'ready') {
-                throw new Error('Неизвестный статус model-файла.')
-            }
-            const downloadedBytes = raw.downloadedBytes
-            if (typeof downloadedBytes !== 'number' || !Number.isFinite(downloadedBytes)
-                || downloadedBytes < 0 || downloadedBytes > model.bytes) {
-                throw new Error('Backend вернул некорректное число загруженных байтов.')
-            }
-            return { ...model, status, progress: raw.progress, downloadedBytes }
-        }),
-    }
 }
 
 export async function getOpenH3Readiness(
