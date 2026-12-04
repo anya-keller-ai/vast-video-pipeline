@@ -17,7 +17,7 @@ start_workbench() {
 	if [[ "$workbench_autostart" != 1 ]]; then
 		return 0
 	fi
-	if [[ ! -f "$workbench_root/web/backend/server.py" || ! -f "$workbench_root/web/dist/index.html" ]]; then
+	if [[ ! -f "$workbench_root/web/backend/__main__.py" || ! -f "$workbench_root/web/dist/index.html" ]]; then
 		echo "Workbench is not bundled at $workbench_root; skipping autostart."
 		return 0
 	fi
@@ -33,7 +33,7 @@ start_workbench() {
 	(
 		cd "$workbench_root"
 		exec env REAL_CONNECTION="${REAL_CONNECTION:-true}" PYTHONDONTWRITEBYTECODE=1 \
-			nohup python -B -u -m web.backend.server
+			nohup python -B -u -m web.backend
 	) >>"$workbench_log" 2>&1 </dev/null &
 	echo $! >"$workbench_pid"
 	echo "Workbench started with PID $(cat "$workbench_pid") on 127.0.0.1:8080."

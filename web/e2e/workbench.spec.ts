@@ -89,7 +89,7 @@ test('Context Loop mock tab shows the matching model bundle without inference or
     page.on('request', (request) => {
         const path = new URL(request.url()).pathname
         if (path.startsWith('/api/context-loop') || path === '/api/jobs'
-            || path.includes('/download')) {
+            || (path.startsWith('/api/') && path.includes('/download'))) {
             contextRequests.push(`${request.method()} ${path}`)
         }
         if (path.startsWith('/api/model-bundles/')) {

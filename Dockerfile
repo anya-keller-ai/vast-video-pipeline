@@ -125,7 +125,7 @@ RUN chmod +x /opt/vast/scripts/*.sh \
     && ln -s /workspace/ComfyUI/models /opt/ComfyUI/models \
     && python -m compileall -q /opt/vast/postprocess /opt/ComfyUI/custom_nodes/workbench_interpolate /opt/ComfyUI/custom_nodes/workbench_h3 /opt/vast/web/backend \
     && python -c "import aiohttp, sys; major, minor = (int(part) for part in aiohttp.__version__.split('.')[:2]); sys.exit(0 if (major, minor) >= (3, 12) and major < 4 else 'aiohttp 3.12+ (<4) is required, found ' + aiohttp.__version__)" \
-    && PYTHONPATH=/opt/vast python -c "import web.backend.server" \
+    && PYTHONPATH=/opt/vast python -c "import web.backend.application" \
     && test -f /opt/vast/web/dist/index.html
 
 EXPOSE 8188

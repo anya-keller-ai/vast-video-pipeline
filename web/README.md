@@ -20,7 +20,7 @@ Backend требует Python 3.12+ и aiohttp 3.12+ (<4). На новом пр�
 ```sh
 pnpm --dir web build
 cp web/.env.example web/.env
-python3 -m web.backend.server
+python3 -m web.backend
 ```
 
 `web/.env` считывается только сервером. Для GPU установить `REAL_CONNECTION=true`, согласовать `MODEL_ROOT`, `COMFYUI_INPUT_ROOT` и `COMFYUI_OUTPUT_ROOT` с реальным ComfyUI. Default — mock. Не использовать `VITE_*` для runtime-флага или секретов.
