@@ -11,6 +11,8 @@ __pycache__/
 *.log
 *.pid
 models/
+# Source module of the web UI, not model weights.
+!web/src/features/models/
 inputs/
 outputs/
 workspace/
