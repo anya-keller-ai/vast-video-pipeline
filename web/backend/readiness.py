@@ -306,6 +306,8 @@ class ReadinessManager:
         environment["DATA_ROOT"] = str(self._settings.data_root)
         environment["COMFYUI_LISTEN"] = "127.0.0.1"
         environment["COMFYUI_PORT"] = "8188"
+        # The running backend must not start a second bundled workbench.
+        environment["WORKBENCH_AUTOSTART"] = "0"
         process = await asyncio.create_subprocess_exec(
             "bash",
             str(script),

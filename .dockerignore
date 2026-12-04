@@ -26,3 +26,10 @@ workspace
 *.log
 secrets*
 .env
+.hallmark
+.vite
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+web/.env

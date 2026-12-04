@@ -1,5 +1,18 @@
 # syntax=docker/dockerfile:1.10
 
+# Builds the workbench frontend; the runtime image never contains Node.js.
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS web-build
+ARG PNPM_VERSION=11.9.0
+RUN corepack enable && corepack prepare "pnpm@${PNPM_VERSION}" --activate
+WORKDIR /src
+COPY config ./config
+COPY workflows ./workflows
+COPY web/package.json web/pnpm-lock.yaml ./web/
+RUN pnpm --dir web install --frozen-lockfile
+COPY web ./web
+RUN pnpm --dir web build \
+    && test -f web/dist/index.html
+
 FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime@sha256:c16f4c749e2d9e96878875cdf6cc45cddda1d1a36fddd371dd6f2360f1b6e2a2
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -99,7 +112,10 @@ COPY scripts /opt/vast/scripts
 COPY postprocess /opt/vast/postprocess
 COPY postprocess/h3_staged_latent.py /opt/ComfyUI/custom_nodes/h3_staged_latent.py
 COPY comfy_nodes/workbench_interpolate /opt/ComfyUI/custom_nodes/workbench_interpolate
+COPY comfy_nodes/workbench_h3 /opt/ComfyUI/custom_nodes/workbench_h3
 COPY workflows /opt/vast/workflows
+COPY web/backend /opt/vast/web/backend
+COPY --from=web-build /src/web/dist /opt/vast/web/dist
 COPY README.md /opt/vast/README.md
 COPY CONTEXT.md /opt/vast/CONTEXT.md
 
@@ -107,7 +123,10 @@ RUN chmod +x /opt/vast/scripts/*.sh \
     && mkdir -p /workspace/ComfyUI/models /workspace/ComfyUI/input /workspace/ComfyUI/output /workspace/ComfyUI/temp \
     && rm -rf /opt/ComfyUI/models \
     && ln -s /workspace/ComfyUI/models /opt/ComfyUI/models \
-    && python -m compileall -q /opt/vast/postprocess /opt/ComfyUI/custom_nodes/workbench_interpolate
+    && python -m compileall -q /opt/vast/postprocess /opt/ComfyUI/custom_nodes/workbench_interpolate /opt/ComfyUI/custom_nodes/workbench_h3 /opt/vast/web/backend \
+    && python -c "import aiohttp, sys; major, minor = (int(part) for part in aiohttp.__version__.split('.')[:2]); sys.exit(0 if (major, minor) >= (3, 12) and major < 4 else 'aiohttp 3.12+ (<4) is required, found ' + aiohttp.__version__)" \
+    && PYTHONPATH=/opt/vast python -c "import web.backend.server" \
+    && test -f /opt/vast/web/dist/index.html
 
 EXPOSE 8188
 WORKDIR /opt/ComfyUI
