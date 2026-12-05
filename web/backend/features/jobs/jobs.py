@@ -737,9 +737,8 @@ class JobManager:
                         "Выполняется несколько задач ComfyUI; отмена не отправлена."
                     )
                 await self._comfy.interrupt()
-            else:
-                job.cancel_requested = False
-                return self._snapshot(job)
+            # Otherwise ComfyUI already finished the prompt and nothing is left
+            # to stop; the job is only waiting for a result, so it ends here.
             for _ in range(CANCEL_CONFIRM_ATTEMPTS):
                 await asyncio.sleep(1)
                 running, pending = await self._queue_ids()

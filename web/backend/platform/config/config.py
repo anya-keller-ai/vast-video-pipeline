@@ -77,8 +77,9 @@ class Settings:
             input_root=Path(
                 values.get("COMFYUI_INPUT_ROOT", str(comfyui_root / "input"))
             ),
+            # start.sh runs ComfyUI without --output-directory, so it writes here.
             output_root=Path(
-                values.get("COMFYUI_OUTPUT_ROOT", str(data_root / "ComfyUI" / "output"))
+                values.get("COMFYUI_OUTPUT_ROOT", str(comfyui_root / "output"))
             ),
             model_manifest_path=manifest_path,
             prepare_models_script=root / "scripts" / "prepare-models.sh",

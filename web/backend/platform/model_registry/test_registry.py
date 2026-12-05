@@ -40,6 +40,20 @@ class SettingsTests(unittest.TestCase):
         )
         self.assertEqual(overridden.input_root, Path("/data/managed-input"))
 
+    def test_output_root_defaults_to_comfyui_output_and_allows_override(self) -> None:
+        settings = Settings.from_environment(
+            environ={"COMFYUI_ROOT": "/opt/custom-comfy", "DATA_ROOT": "/data"}
+        )
+        self.assertEqual(settings.output_root, Path("/opt/custom-comfy/output"))
+
+        overridden = Settings.from_environment(
+            environ={
+                "COMFYUI_ROOT": "/opt/custom-comfy",
+                "COMFYUI_OUTPUT_ROOT": "/data/managed-output",
+            }
+        )
+        self.assertEqual(overridden.output_root, Path("/data/managed-output"))
+
     def test_loads_dotenv_without_shell_evaluation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

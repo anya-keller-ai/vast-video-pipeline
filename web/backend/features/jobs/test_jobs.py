@@ -413,6 +413,18 @@ class JobCancelTests(unittest.IsolatedAsyncioTestCase):
         comfy.interrupt.assert_awaited_once()
         self.assertEqual(manager.get(job_id)["status"], "queued")
 
+    async def test_job_finished_in_comfyui_but_without_result_can_be_cancelled(
+        self,
+    ) -> None:
+        manager, comfy = self.make_manager({"queue_running": [], "queue_pending": []})
+        job_id = self.add_job(manager, "mine")
+        manager._jobs[job_id].status = "running"  # pyright: ignore[reportPrivateUsage]
+        with patch(f"{JOBS_MODULE}.asyncio.sleep", AsyncMock()):
+            result = await manager.cancel(job_id)
+        comfy.interrupt.assert_not_awaited()
+        comfy.delete_queued.assert_not_awaited()
+        self.assertEqual(result["status"], "cancelled")
+
     async def test_cancel_is_idempotent_for_finished_job(self) -> None:
         manager, comfy = self.make_manager({"queue_running": [], "queue_pending": []})
         job_id = self.add_job(manager, "mine")
