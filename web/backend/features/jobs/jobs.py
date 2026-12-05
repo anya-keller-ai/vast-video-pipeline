@@ -1332,20 +1332,45 @@ def extract_context_loop_video_result(
         resolved_root = output_root.resolve(strict=True)
     except OSError:
         return None
-    for value in _walk_strings(outputs.get(output_node_id)):
+    output_node = outputs.get(output_node_id)
+    # MiniMaxH3ChainAssemble reports the MP4 as a UI item: the file name and
+    # its subfolder are separate fields, so neither string is a path alone.
+    for item in _walk_mappings(output_node):
+        filename = item.get("filename")
+        subfolder = item.get("subfolder", "")
+        if (
+            isinstance(filename, str)
+            and isinstance(subfolder, str)
+            and item.get("type", "output") == "output"
+        ):
+            result = _confined_output_video(
+                resolved_root / subfolder / filename, resolved_root
+            )
+            if result is not None:
+                return result
+    for value in _walk_strings(output_node):
         candidate = Path(value)
         if not candidate.is_absolute():
             candidate = resolved_root / candidate
-        try:
-            resolved = candidate.resolve(strict=True)
-            relative = resolved.relative_to(resolved_root)
-        except (OSError, ValueError):
-            continue
-        if not resolved.is_file() or relative.suffix.lower() not in VIDEO_EXTENSIONS:
-            continue
-        subfolder = "" if relative.parent == Path(".") else relative.parent.as_posix()
-        return ComfyVideoResult(relative.name, subfolder, "output")
+        result = _confined_output_video(candidate, resolved_root)
+        if result is not None:
+            return result
     return None
+
+
+def _confined_output_video(
+    candidate: Path, resolved_root: Path
+) -> ComfyVideoResult | None:
+    """Returns the video only if it is an existing file inside the output root."""
+    try:
+        resolved = candidate.resolve(strict=True)
+        relative = resolved.relative_to(resolved_root)
+    except (OSError, ValueError):
+        return None
+    if not resolved.is_file() or relative.suffix.lower() not in VIDEO_EXTENSIONS:
+        return None
+    subfolder = "" if relative.parent == Path(".") else relative.parent.as_posix()
+    return ComfyVideoResult(relative.name, subfolder, "output")
 
 
 def _walk_strings(value: object) -> list[str]:

@@ -65,6 +65,55 @@ class JobResultTests(unittest.TestCase):
                 extract_context_loop_video_result(escaped, "prompt", "20", output_root)
             )
 
+    def test_context_loop_result_reads_the_assemble_ui_item(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            output_root = Path(temp_dir) / "output"
+            subfolder = "h3_chains/run/exports/videos/original/generation"
+            output_file = output_root / subfolder / "final.mp4"
+            output_file.parent.mkdir(parents=True)
+            _ = output_file.write_bytes(b"video")
+            # Shape of MiniMaxH3ChainAssemble history: status text and a UI item.
+            assemble_output = {
+                "text": [f"assembled 3 generated clips -> {output_file}"],
+                "images": [
+                    {"filename": "final.mp4", "subfolder": subfolder, "type": "output"}
+                ],
+                "animated": [True],
+            }
+            history = {"prompt": {"outputs": {"20": assemble_output}}}
+
+            result = extract_context_loop_video_result(
+                history, "prompt", "20", output_root
+            )
+
+            self.assertEqual(result, ComfyVideoResult("final.mp4", subfolder, "output"))
+
+    def test_context_loop_ui_item_cannot_escape_the_output_root(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            output_root = base / "output"
+            output_root.mkdir()
+            _ = (base / "outside.mp4").write_bytes(b"outside")
+            history = {
+                "prompt": {
+                    "outputs": {
+                        "20": {
+                            "images": [
+                                {
+                                    "filename": "outside.mp4",
+                                    "subfolder": "..",
+                                    "type": "output",
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+
+            self.assertIsNone(
+                extract_context_loop_video_result(history, "prompt", "20", output_root)
+            )
+
     def test_reads_history_error_for_expected_prompt(self) -> None:
         history = {
             "prompt": {
