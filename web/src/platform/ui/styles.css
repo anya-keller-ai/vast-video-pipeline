@@ -1,24 +1,25 @@
 @import "tailwindcss";
 
-/* Light workbench theme: neutral surfaces, one indigo accent, semantic status colors. */
+/* Light workbench theme (Huemint palette T4): peach page, white cards, one turquoise accent, semantic status colors. */
 :root {
     color-scheme: light;
 
-    --bg: #f6f7f9;
+    --bg: #f9dfce;
     --surface: #ffffff;
-    --surface-2: #f2f4f7;
-    --surface-3: #e8ebf0;
-    --ink: #14161b;
-    --ink-2: #353b45;
-    --muted: #5d6471;
-    --line: #e2e5ea;
-    --line-strong: #cfd4dc;
-    --line-input: #8b929d;
+    --surface-2: #fdf0e7;
+    --surface-3: #f2d3bf;
+    --ink: #030001;
+    --ink-2: #3b302b;
+    --muted: #6e5a50;
+    --line: #f0d6c5;
+    --line-strong: #e0c0ab;
+    --line-input: #9a8073;
 
-    --accent: #4f46e5;
-    --accent-hover: #4338ca;
-    --accent-soft: #eef0ff;
-    --accent-line: #c9ccfa;
+    --accent: #047c7a;
+    /* Also the accent text color: the base accent is below 4.5:1 on the peach page. */
+    --accent-hover: #03625f;
+    --accent-soft: #dcf1ee;
+    --accent-line: #a7d8d3;
     --accent-ink: #ffffff;
 
     --success: #146c43;
@@ -36,7 +37,7 @@
     --radius-lg: 12px;
     --shadow-card: 0 1px 2px rgb(20 22 27 / 0.04);
     --shadow-raised: 0 8px 24px rgb(20 22 27 / 0.08), 0 1px 2px rgb(20 22 27 / 0.06);
-    --focus-ring: 0 0 0 3px rgb(79 70 229 / 0.3);
+    --focus-ring: 0 0 0 3px rgb(4 124 122 / 0.3);
     --topbar-height: 56px;
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
