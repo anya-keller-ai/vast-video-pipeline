@@ -32,6 +32,23 @@ PIKA_DRAFT_TO_FULL_NODE_CLASSES = (
     "ImageScale",
 )
 PIKA_REFINEMENT_KNOTS = "100, 40, 0"
+PIKA_DEFAULT_MODEL_VARIANT = "full"
+# Each H3 transformer variant has its own bundle; the Pika LoRA is shared.
+PIKA_MODEL_VARIANTS: dict[str, tuple[str, str]] = {
+    "full": ("h3_diffusion_ref2v_int8", "pika_h3_flex_ref2va"),
+    "pruned": ("h3_diffusion_ref2va_pruned_int8", "pika_h3_flex_ref2va_pruned"),
+}
+
+
+def _model_variant(variant: str) -> tuple[str, str]:
+    selected = PIKA_MODEL_VARIANTS.get(variant)
+    if selected is None:
+        raise ValueError("Модель Pika: full или pruned.")
+    return selected
+
+
+def pika_bundle_id(variant: str) -> str:
+    return _model_variant(variant)[1]
 
 
 def validate_pika_draft_metadata(
@@ -70,8 +87,10 @@ def build_pika_ref2va_prompt(
     guides: Sequence[GuideFrame] = (),
     draft_to_full: bool = False,
     draft_video: str | None = None,
+    model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
 ) -> ComfyPrompt:
     """Build Pika Ref2VA or refine an uploaded draft at full resolution."""
+    diffusion_asset, _ = _model_variant(model_variant)
     if not reference_images and reference_video is None:
         raise ValueError("Pika Ref2VA требует изображение или видео-референс.")
     if draft_to_full and draft_video is None:
@@ -93,6 +112,7 @@ def build_pika_ref2va_prompt(
         reference_audios=reference_audios,
         resolution=H3_DEFAULT_RESOLUTION if draft_to_full else resolution,
         guides=() if draft_to_full else guides,
+        diffusion_asset=diffusion_asset,
     )
     graph["6"] = node(
         "LoraLoaderModelOnly",

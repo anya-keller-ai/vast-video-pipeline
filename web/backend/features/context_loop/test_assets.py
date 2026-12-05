@@ -130,7 +130,17 @@ class ContextLoopAssetTests(unittest.TestCase):
             "https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef.git",
             dockerfile,
         )
-        self.assertIn("5ba116a40f1944f64e2e4a8ace826656e6293bf4", dockerfile)
+        # The image must build the ComfyUI revision pinned in components.lock.
+        components = cast(
+            dict[str, dict[str, dict[str, str]]],
+            json.loads(
+                (PROJECT_ROOT / "config" / "components.lock.json").read_text(
+                    encoding="utf-8"
+                )
+            ),
+        )
+        comfyui_commit = components["components"]["comfyui"]["commit"]
+        self.assertIn(f"ARG COMFYUI_COMMIT={comfyui_commit}", dockerfile)
 
     def test_workflow_license_and_upstream_notice_are_present(self) -> None:
         license_text = (WORKFLOW_ROOT / "LICENSE").read_text(encoding="utf-8")

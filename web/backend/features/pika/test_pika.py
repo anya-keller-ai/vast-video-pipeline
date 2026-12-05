@@ -11,6 +11,7 @@ from .pika import (
     PIKA_SAMPLER,
     PIKA_SIGMAS,
     build_pika_ref2va_prompt,
+    pika_bundle_id,
     validate_pika_draft_metadata,
 )
 
@@ -188,3 +189,36 @@ class PikaWorkflowTests(unittest.TestCase):
             _ = build_pika_ref2va_prompt(
                 "p", "j", ["a.png"], None, 5.0, 1, ref_image_size="huge"
             )
+
+
+class PikaModelVariantTests(unittest.TestCase):
+    def test_full_model_is_the_default(self) -> None:
+        graph = build_pika_ref2va_prompt("scene", "job", ["r.png"], None, 5.0, 1)
+        self.assertEqual(
+            graph["1"]["inputs"]["unet_name"], model_filename("h3_diffusion_ref2v_int8")
+        )
+        self.assertEqual(pika_bundle_id("full"), "pika_h3_flex_ref2va")
+
+    def test_pruned_variant_loads_the_pruned_transformer_with_the_same_lora(
+        self,
+    ) -> None:
+        graph = build_pika_ref2va_prompt(
+            "scene", "job", ["r.png"], None, 5.0, 1, model_variant="pruned"
+        )
+        self.assertEqual(
+            graph["1"]["inputs"]["unet_name"],
+            "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        )
+        self.assertEqual(
+            graph["6"]["inputs"]["lora_name"],
+            model_filename("pika_h3_flex_ref2va_lora"),
+        )
+        self.assertEqual(pika_bundle_id("pruned"), "pika_h3_flex_ref2va_pruned")
+
+    def test_rejects_unknown_variant(self) -> None:
+        with self.assertRaisesRegex(ValueError, "full или pruned"):
+            _ = build_pika_ref2va_prompt(
+                "scene", "job", ["r.png"], None, 5.0, 1, model_variant="tiny"
+            )
+        with self.assertRaisesRegex(ValueError, "full или pruned"):
+            _ = pika_bundle_id("tiny")

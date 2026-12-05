@@ -13,6 +13,7 @@ export type UpscaleJobRequest =
     | { mode: 'flashvsr'; scale: ScaleFactor; variant: FlashVsrVariant }
     | { mode: 'upscale_model'; model: UpscaleModelKey }
     | { mode: 'interpolate'; model: InterpolationModel; multiplier: FrameMultiplier }
+    | { mode: 'relayvsr'; scale: ScaleFactor }
 
 /** Uploads the source video and runs one upscale or frame interpolation job. */
 export function runUpscaleJob(

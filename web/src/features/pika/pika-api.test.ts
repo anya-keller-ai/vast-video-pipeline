@@ -6,7 +6,7 @@ import type { PikaJobOptions } from './pika-api'
 
 const BASE_OPTIONS: PikaJobOptions = {
     prompt: 'scene', images: [], video: null, audios: [], guides: [], durationSeconds: 5, resolution: 'standard',
-    seed: 42, refImageSize: 'match', draftToFull: false, draftVideo: null,
+    seed: 42, refImageSize: 'match', modelVariant: 'full', draftToFull: false, draftVideo: null,
 }
 
 afterEach(() => vi.unstubAllGlobals())

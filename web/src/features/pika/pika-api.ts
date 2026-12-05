@@ -3,6 +3,7 @@ import type { JobProgressListener, RealJobProgress } from '../jobs'
 import type { H3Resolution } from './h3-generation'
 
 export type RefImageSize = 'match' | 'max'
+export type PikaModelVariant = 'full' | 'pruned'
 
 export interface PikaGuide {
     file: File
@@ -19,6 +20,7 @@ export interface PikaJobOptions {
     resolution: H3Resolution
     seed: number
     refImageSize: RefImageSize
+    modelVariant: PikaModelVariant
     draftToFull: boolean
     draftVideo: File | null
 }
@@ -57,6 +59,7 @@ export function runPikaJob(options: PikaJobOptions, onUpdate: JobProgressListene
             resolution: options.resolution,
             seed: options.seed,
             refImageSize: options.refImageSize,
+            modelVariant: options.modelVariant,
             draftToFull: options.draftToFull,
             draftVideoId,
             referenceAudioIds,

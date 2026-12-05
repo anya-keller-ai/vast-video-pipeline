@@ -1,7 +1,7 @@
 import type { ToolInfo } from '../../platform/ui'
 import type { FlashVsrVariant, ScaleFactor, UpscaleModelKey } from './upscale-api'
 
-export type UpscaleToolId = 'seedvr2' | 'flashvsr-turbo' | 'flashvsr-base' | 'realesrgan-x2plus' | 'realesrgan-animevideo' | 'interpolation'
+export type UpscaleToolId = 'seedvr2' | 'flashvsr-turbo' | 'flashvsr-base' | 'relayvsr' | 'realesrgan-x2plus' | 'realesrgan-animevideo' | 'interpolation'
 
 export const UPSCALE_TOOLS: readonly ToolInfo<UpscaleToolId>[] = [
     {
@@ -21,6 +21,12 @@ export const UPSCALE_TOOLS: readonly ToolInfo<UpscaleToolId>[] = [
         label: 'FlashVSR+ Base',
         summary: 'Увеличение разрешения в 2 или 4 раза: качественнее Turbo, но медленнее.',
         facts: ['качество', '×2 / ×4'],
+    },
+    {
+        id: 'relayvsr',
+        label: 'RelayVSR',
+        summary: 'Быстрое увеличение в 2 или 4 раза, подавляет мерцание видео из генераторов. FPS и звук сохраняются.',
+        facts: ['×2 / ×4', 'против мерцания'],
     },
     {
         id: 'realesrgan-x2plus',
@@ -47,6 +53,7 @@ export type UpscaleEngine =
     | { kind: 'flashvsr'; variant: FlashVsrVariant; bundleId: string }
     | { kind: 'fixed'; model: UpscaleModelKey; scale: ScaleFactor; bundleId: string }
     | { kind: 'interpolation'; bundleId: string }
+    | { kind: 'relayvsr'; bundleIds: Readonly<Record<ScaleFactor, string>> }
 
 export const UPSCALE_ENGINES: Record<UpscaleToolId, UpscaleEngine> = {
     seedvr2: { kind: 'seedvr2', bundleId: 'seedvr2_upscale' },
@@ -55,6 +62,12 @@ export const UPSCALE_ENGINES: Record<UpscaleToolId, UpscaleEngine> = {
     'realesrgan-x2plus': { kind: 'fixed', model: 'realesrgan_x2plus', scale: 2, bundleId: 'realesrgan_x2plus' },
     'realesrgan-animevideo': { kind: 'fixed', model: 'realesrgan_animevideo_v3', scale: 4, bundleId: 'realesrgan_animevideo_v3' },
     interpolation: { kind: 'interpolation', bundleId: 'frame_interpolation' },
+    // The scale comes from the checkpoint pair, so each scale has its own bundle.
+    relayvsr: { kind: 'relayvsr', bundleIds: { 2: 'relayvsr_x2', 4: 'relayvsr_x4' } },
+}
+
+export function engineBundleId(engine: UpscaleEngine, scale: ScaleFactor): string {
+    return engine.kind === 'relayvsr' ? engine.bundleIds[scale] : engine.bundleId
 }
 
 export function isUpscaleTool(id: string): id is UpscaleToolId {

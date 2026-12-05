@@ -182,7 +182,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         bundle_data = cast(dict[str, object], payload)
         self.assertEqual(bundle_data["activeDownloadBundleId"], None)
         bundles = cast(list[object], bundle_data["bundles"])
-        self.assertEqual(len(bundles), 13)
+        self.assertEqual(len(bundles), 16)
 
     async def test_model_download_requires_explicit_endpoint_action(self) -> None:
         manager = self.client.app[MODEL_BUNDLES_KEY]
@@ -231,6 +231,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     "refImageSize": "max",
                     "draftToFull": True,
                     "draftVideoId": "draft",
+                    "modelVariant": "pruned",
                 },
             )
         self.assertEqual(response.status, 202)
@@ -246,6 +247,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             [],
             True,
             "draft",
+            "pruned",
         )
 
     async def test_pika_requires_a_draft_video_only_when_refinement_is_enabled(
@@ -301,6 +303,25 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(rejected.status, 400)
         self.assertEqual(start.await_count, 1)
 
+    async def test_relayvsr_passes_video_and_scale_to_manager(self) -> None:
+        manager = self.client.app[JOBS_KEY]
+        start = AsyncMock(return_value={"id": "abc", "status": "queued"})
+        with patch.object(manager, "start_relayvsr", start):
+            response = await self.client.post(
+                "/api/jobs", json={"mode": "relayvsr", "videoId": "source", "scale": 4}
+            )
+            self.assertEqual(response.status, 202)
+            start.assert_awaited_once_with("source", 4)
+            for body in (
+                {"mode": "relayvsr", "videoId": "source", "scale": True},
+                {"mode": "relayvsr", "videoId": "source", "scale": "2"},
+                {"mode": "relayvsr", "scale": 2},
+            ):
+                with self.subTest(body=body):
+                    rejected = await self.client.post("/api/jobs", json=body)
+                    self.assertEqual(rejected.status, 400)
+        self.assertEqual(start.await_count, 1)
+
     async def test_removed_modes_are_rejected(self) -> None:
         for mode in ("inpaint", "generation"):
             with self.subTest(mode=mode):
@@ -333,6 +354,8 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             {"seed": True},
             {"resolution": "4k"},
             {"resolution": 1080},
+            {"modelVariant": "tiny"},
+            {"modelVariant": 1},
         ):
             with self.subTest(update=update):
                 with patch.object(manager, "start_pika_generation", start):

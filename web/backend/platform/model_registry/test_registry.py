@@ -205,8 +205,11 @@ class ModelManifestTests(unittest.TestCase):
             set(bundles_by_id),
             {
                 "h3_base",
+                "relayvsr_x2",
+                "relayvsr_x4",
                 "seedvr2_upscale",
                 "pika_h3_flex_ref2va",
+                "pika_h3_flex_ref2va_pruned",
                 "flashvsr_plus_turbo",
                 "flashvsr_plus_base",
                 "realesrgan_x2plus",

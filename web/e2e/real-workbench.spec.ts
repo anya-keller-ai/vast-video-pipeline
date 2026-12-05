@@ -286,7 +286,7 @@ test('real Pika mode sends prompt, all nine images and video then previews serve
         referenceImageIds: Array.from({ length: 9 }, () => expect.any(String) as unknown), referenceVideoId: expect.any(String),
         referenceAudioIds: [expect.any(String) as unknown, expect.any(String) as unknown],
         durationSeconds: 8, resolution: 'draft', seed: expect.any(Number), refImageSize: 'match',
-        draftToFull: false, draftVideoId: null,
+        modelVariant: 'full', draftToFull: false, draftVideoId: null,
     })
     await expect(page.getByText('Mock', { exact: true })).toHaveCount(0)
 })
@@ -318,6 +318,19 @@ test('real mode sends FlashVSR+ variant and scale without SeedVR2 fields', async
     }
 })
 
+test('real mode sends the RelayVSR scale without other upscale fields', async ({ page }) => {
+    const requests = await mockRealApi(page)
+    const video = await makePlayableWebM(page)
+    await toolLink(page, 'RelayVSR').click()
+    await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
+    for (const scale of [2, 4] as const) {
+        await page.getByRole('radio', { name: `×${scale} ${scale} раза`, exact: true }).check()
+        await page.getByRole('button', { name: `Запустить upscale ×${scale}` }).click()
+        await expectRealOutput(page, 'upscale')
+        expect(requests.at(-1)).toEqual({ mode: 'relayvsr', videoId: expect.any(String), scale })
+    }
+})
+
 test('real mode sends the model key for each fixed-scale upscale tab', async ({ page }) => {
     const requests = await mockRealApi(page)
     const video = await makePlayableWebM(page)
@@ -331,6 +344,17 @@ test('real mode sends the model key for each fixed-scale upscale tab', async ({ 
         await expectRealOutput(page, 'upscale')
         expect(requests.at(-1)).toEqual({ mode: 'upscale_model', videoId: expect.any(String), model })
     }
+})
+
+test('real Pika mode sends the pruned model variant and checks its own bundle', async ({ page }) => {
+    const requests = await mockRealApi(page)
+    await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
+    await page.getByRole('radio', { name: /Облегчённая \(pruned\)/ }).check()
+    await expect(page.getByRole('region', { name: 'Комплект Pika H3 Flex · Ref2VA · pruned' })).toBeVisible()
+    await promptBox(page).fill('<Picture 1> walks through a garden.')
+    await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
+    await expectRealOutput(page, 'generation')
+    expect(requests.at(-1)).toEqual(expect.objectContaining({ mode: 'pika', modelVariant: 'pruned' }))
 })
 
 test('real mode sends audio references from the Pika tab', async ({ page }) => {

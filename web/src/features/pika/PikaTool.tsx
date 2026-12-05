@@ -19,8 +19,8 @@ import { ResultPanel, createJobRunner } from '../jobs'
 import { ModelsCard } from '../models'
 import type { ModelBundleController } from '../models'
 import { runPikaJob } from './pika-api'
-import type { RefImageSize } from './pika-api'
-import { PIKA_BUNDLE_ID, PIKA_TOOL } from './tool'
+import type { PikaModelVariant, RefImageSize } from './pika-api'
+import { PIKA_BUNDLE_IDS, PIKA_TOOL } from './tool'
 
 // Limits of MiniMaxH3ReferenceToVideo inputs used by Pika Ref2VA.
 const MAX_IMAGES = 9
@@ -31,6 +31,11 @@ const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.m4v'
 const AUDIO_ACCEPT = 'audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/ogg,audio/aac,.wav,.mp3,.flac,.m4a,.ogg,.aac'
 
 type PikaMode = 'new' | 'refine'
+
+const MODEL_VARIANT_OPTIONS = [
+    { value: 'full', title: 'Полная', description: 'Исходная модель H3, на которой обучали Pika.', meta: 'int8 · 34 ГБ' },
+    { value: 'pruned', title: 'Облегчённая (pruned)', description: 'Меньше и легче по памяти; качество с LoRA Pika не проверено.', meta: 'int8 · 21 ГБ' },
+] as const
 
 const MODE_OPTIONS = [
     { value: 'new', title: 'Новое видео', description: 'Генерация с нуля по промту и референсам.' },
@@ -54,6 +59,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
     const [duration, setDuration] = createSignal<number>(H3_DURATION_OPTIONS[0]?.seconds ?? 0)
     const [resolution, setResolution] = createSignal<H3Resolution>('standard')
     const [refImageSize, setRefImageSize] = createSignal<RefImageSize>('match')
+    const [modelVariant, setModelVariant] = createSignal<PikaModelVariant>('full')
     const [imageError, setImageError] = createSignal<string | null>(null)
     const [motionError, setMotionError] = createSignal<string | null>(null)
     const [draftError, setDraftError] = createSignal<string | null>(null)
@@ -67,7 +73,8 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
     const busy = runner.busy
     const frameCount = () => h3FrameCountForDuration(duration())
     const guideLimit = () => frameCount() ?? 0
-    const bundle = () => props.models.bundle(PIKA_BUNDLE_ID)
+    const bundleId = () => PIKA_BUNDLE_IDS[modelVariant()]
+    const bundle = () => props.models.bundle(bundleId())
     const edited = () => runner.reset()
 
     const selectedResolution = () => H3_RESOLUTION_OPTIONS.find((option) => option.id === resolution())
@@ -112,6 +119,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
                 resolution: refine() ? 'standard' : resolution(),
                 seed: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
                 refImageSize: refImageSize(),
+                modelVariant: modelVariant(),
                 draftToFull: refine(),
                 guides: guides(),
             }
@@ -213,7 +221,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
             panelId="tool-pika"
             aside={
                 <>
-                    <ModelsCard bundleId={PIKA_BUNDLE_ID} models={props.models} />
+                    <ModelsCard bundleId={bundleId()} models={props.models} />
                     <ResultPanel
                         label="Результат генерации"
                         emptyHint={real() ? 'Здесь появится MP4 с видео и звуком.' : 'Здесь появится демо-видео WebM, собранное в браузере.'}
@@ -359,6 +367,18 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
             </FormSection>
 
             <FormSection step={step(3)} title="Параметры">
+                <RadioCards
+                    name="pika-model-variant"
+                    legend="Модель H3"
+                    options={MODEL_VARIANT_OPTIONS}
+                    value={modelVariant()}
+                    disabled={busy()}
+                    columns={2}
+                    onChange={(value) => {
+                        setModelVariant(value)
+                        edited()
+                    }}
+                />
                 <div class="field-grid">
                     <div class="field">
                         <label class="field__label" for="generation-duration">Длительность, секунд</label>

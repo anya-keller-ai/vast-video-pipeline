@@ -1,6 +1,6 @@
 # Видеомастерская
 
-SolidJS + Tailwind CSS v4 + `tailwind-variants`, светлая тема. Девять инструментов в боковой навигации с ссылками `#<id>`: «Создание» (Pika H3 Flex), «Улучшение видео» (SeedVR2, FlashVSR+ Turbo/Base, RealESRGAN x2plus/AnimeVideo-v3, Повышение FPS) и «Перерисовка H3» (Context Loop, H3 Regenerate). Каждый инструмент: слева форма из нумерованных шагов и панель запуска с причиной блокировки, справа карточки «Модели» и «Результат». Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены вместе с режимом `mode=generation` и Turbo LoRA во фронтенде и backend и с комплектом `h3_turbo`. `ReadinessManager` (`/api/readiness/*`, запуск ComfyUI) и комплект `h3_base` остаются: их используют автозапуск, Context Loop и H3 Regenerate.
+SolidJS + Tailwind CSS v4 + `tailwind-variants`, светлая тема. Десять инструментов в боковой навигации с ссылками `#<id>`: «Создание» (Pika H3 Flex), «Улучшение видео» (SeedVR2, FlashVSR+ Turbo/Base, RelayVSR ×2/×4, RealESRGAN x2plus/AnimeVideo-v3, Повышение FPS) и «Перерисовка H3» (Context Loop, H3 Regenerate). Каждый инструмент: слева форма из нумерованных шагов и панель запуска с причиной блокировки, справа карточки «Модели» и «Результат». Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены вместе с режимом `mode=generation` и Turbo LoRA во фронтенде и backend и с комплектом `h3_turbo`. `ReadinessManager` (`/api/readiness/*`, запуск ComfyUI) и комплект `h3_base` остаются: их используют автозапуск, Context Loop и H3 Regenerate.
 
 ## Локальный mock
 
@@ -156,6 +156,12 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 - Веса `ruchangyao/FlashVSR_plus` @ `46b7952` с SHA-256 в `config/models.lock.json`: на вкладку около 6,8 ГБ (DiT 5,7 ГБ + `lq_proj_in` 1,2 ГБ) плюс общий `TCDecoder.ckpt` 0,19 ГБ. Скачиваются только кнопкой вкладки; у загрузчика `auto_download` выключен.
 - Масштаб ×2 или ×4 (множитель по каждой стороне: ×4 это примерно 16× пикселей, см. README узла); тяжёлые входы могут упереться в память.
 - Узел нужно установить на сервере (`pip install -r requirements.txt` узла); backend перед запуском проверяет наличие узлов через `/object_info`. Не проверено на GPU: работа на Blackwell (Triton компилируется при первом запуске), скорость и качество.
+
+## RelayVSR ×2 и ×4
+
+- Один инструмент с выбором ×2/×4 на встроенных узлах ComfyUI `RelayVSRConditioning` и `VSRDecode` (с ComfyUI `2f8943324e`; образ закрепляет `8c0b9b2e`). Граф в `web/backend/features/relayvsr/` повторяет официальный шаблон `utility_relayvsr_video_x2_upscale.json`: `LoadVideo` → `GetVideoComponents` → `UNETLoader` + `VAELoader` → `RelayVSRConditioning` → `KSampler` (1 шаг, cfg 1, euler/simple) → `VSRDecode` → `CreateVideo` (FPS и звук исходника) → `SaveVideo`. API: `POST /api/jobs` с `mode=relayvsr`, `videoId`, `scale` 2 или 4.
+- Веса `Comfy-Org/RelayVSR` @ `202c35eb` (Apache-2.0, перепаковка `kopper/RelayVSR` и `lightx2v/RelayVSR_X2`): комплекты `relayvsr_x2` и `relayvsr_x4` — INT8 Wan 5,2 ГБ + Flash-декодер 128 МБ каждый. Масштаб задаётся парой файлов; смешивать ×2 и ×4 нельзя.
+- Весь клип декодируется в память: для H3-клипа ×2 это ~18 ГБ RAM. Не проверено на GPU: скорость, память и качество на RTX 4090, а также работа остальных режимов после обновления ComfyUI.
 
 ## RealESRGAN x2plus и AnimeVideo-v3
 

@@ -26,6 +26,7 @@ from ..h3 import H3_DEFAULT_RESOLUTION, H3_RESOLUTIONS, GuideRequest
 from ..jobs import JobManager, JobNotReadyError, JobRequestError
 from ..model_bundles import ModelBundleError, ModelBundleManager
 from ..open_h3 import open_h3_workflow_path
+from ..pika import PIKA_DEFAULT_MODEL_VARIANT, PIKA_MODEL_VARIANTS
 from ..readiness import ReadinessManager
 
 SETTINGS_KEY = web.AppKey("settings", Settings)
@@ -354,6 +355,12 @@ async def start_job(request: web.Request) -> web.Response:
             raise ValueError("Pika duration must be a finite number.")
         if not isinstance(seed, int) or isinstance(seed, bool):
             raise ValueError("Pika seed must be an integer.")
+        model_variant = payload.get("modelVariant", PIKA_DEFAULT_MODEL_VARIANT)
+        if (
+            not isinstance(model_variant, str)
+            or model_variant not in PIKA_MODEL_VARIANTS
+        ):
+            raise ValueError("modelVariant must be full or pruned.")
         result = await manager.start_pika_generation(
             prompt,
             cast(list[str], images),
@@ -366,6 +373,7 @@ async def start_job(request: web.Request) -> web.Response:
             _guides(payload),
             draft_to_full,
             draft_video,
+            model_variant,
         )
     elif mode == "interpolate":
         video = payload.get("videoId")
@@ -399,6 +407,16 @@ async def start_job(request: web.Request) -> web.Response:
         ):
             raise ValueError("FlashVSR+ requires video id, variant and integer scale.")
         result = await manager.start_flashvsr(video, variant, scale)
+    elif mode == "relayvsr":
+        video = payload.get("videoId")
+        scale = payload.get("scale")
+        if (
+            not isinstance(video, str)
+            or not isinstance(scale, int)
+            or isinstance(scale, bool)
+        ):
+            raise ValueError("RelayVSR requires a video id and an integer scale.")
+        result = await manager.start_relayvsr(video, scale)
     elif mode == "upscale":
         video = payload.get("videoId")
         scale = payload.get("scale")

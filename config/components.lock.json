@@ -9,7 +9,7 @@
     "components": {
         "comfyui": {
             "repository": "https://github.com/comfyanonymous/ComfyUI",
-            "commit": "5ba116a40f1944f64e2e4a8ace826656e6293bf4"
+            "commit": "8c0b9b2e2c908dc4c708eae46b65b08ee90a9d6a"
         },
         "multigpu": {
             "repository": "https://github.com/pollockjj/ComfyUI-MultiGPU",

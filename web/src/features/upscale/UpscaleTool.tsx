@@ -4,8 +4,8 @@ import { FilePicker, FormSection, RadioCards, RunBar, SelectedMedia, ToolPage } 
 import { ResultPanel, createJobRunner } from '../jobs'
 import { ModelsCard } from '../models'
 import type { ModelBundleController } from '../models'
-import { UPSCALE_ENGINES, upscaleToolById } from './tools'
-import type { UpscaleToolId } from './tools'
+import { UPSCALE_ENGINES, engineBundleId, upscaleToolById } from './tools'
+import type { UpscaleEngine, UpscaleToolId } from './tools'
 import { runUpscaleJob } from './upscale-api'
 import type { FrameMultiplier, InterpolationModel, ScaleFactor, SeedVrModel, UpscaleJobRequest } from './upscale-api'
 
@@ -61,17 +61,33 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
         const current = engine()
         return current.kind === 'fixed' ? current.scale : scale()
     }
+    const bundleId = () => engineBundleId(engine(), effectiveScale())
     const runLabel = () => engine().kind === 'interpolation' ? `Повысить FPS ×${multiplier()}` : `Запустить upscale ×${effectiveScale()}`
 
     const blockedReason = (): string | null => {
         if (real()) {
-            const bundle = props.models.bundle(engine().bundleId)
+            const bundle = props.models.bundle(bundleId())
             if (bundle === undefined) return 'Проверяю комплект моделей…'
             if (bundle.phase !== 'ready') return 'Сначала загрузи модели — комплект в правой колонке.'
             if (!bundle.executionEnabled) return bundle.executionBlockedReason ?? 'Запуск этого комплекта заблокирован.'
         }
         if (video() === null) return 'Выбери исходное видео.'
         return null
+    }
+
+    const jobRequest = (current: UpscaleEngine): UpscaleJobRequest => {
+        switch (current.kind) {
+            case 'interpolation':
+                return { mode: 'interpolate', model: interpolationModel(), multiplier: multiplier() }
+            case 'relayvsr':
+                return { mode: 'relayvsr', scale: scale() }
+            case 'fixed':
+                return { mode: 'upscale_model', model: current.model }
+            case 'flashvsr':
+                return { mode: 'flashvsr', scale: scale(), variant: current.variant }
+            case 'seedvr2':
+                return { mode: 'upscale', scale: scale(), model: seedVrModel(), batchSize: batch(), temporalOverlap: Math.min(overlap(), batch() - 1) }
+        }
     }
 
     const run = () => {
@@ -82,13 +98,7 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
             runner.startDemo({ mode: 'upscale', referenceVideo: file, referenceImage: null, prompt: '', durationSeconds: null, scale: effectiveScale() }, `upscale-x${effectiveScale()}-demo.webm`)
             return
         }
-        const request: UpscaleJobRequest = current.kind === 'interpolation'
-            ? { mode: 'interpolate', model: interpolationModel(), multiplier: multiplier() }
-            : current.kind === 'fixed'
-                ? { mode: 'upscale_model', model: current.model }
-                : current.kind === 'flashvsr'
-                    ? { mode: 'flashvsr', scale: scale(), variant: current.variant }
-                    : { mode: 'upscale', scale: scale(), model: seedVrModel(), batchSize: batch(), temporalOverlap: Math.min(overlap(), batch() - 1) }
+        const request = jobRequest(current)
         runner.startReal((onUpdate, signal) => runUpscaleJob(file, request, onUpdate, signal))
     }
 
@@ -111,7 +121,7 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
             panelId="tool-upscale"
             aside={
                 <>
-                    <ModelsCard bundleId={engine().bundleId} models={props.models} />
+                    <ModelsCard bundleId={bundleId()} models={props.models} />
                     <ResultPanel
                         label="Результат обработки"
                         emptyHint={real() ? 'Здесь появится обработанное видео.' : 'Здесь появится демо-видео WebM, собранное в браузере.'}
@@ -187,8 +197,12 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
                     <p class="field__help">Длительность и звук сохраняются, FPS растёт: например, 24 → {24 * multiplier()}. Все кадры держатся в памяти — на очень длинных или больших видео её может не хватить.</p>
                 </Show>
 
-                <Show when={engine().kind === 'seedvr2' || engine().kind === 'flashvsr'}>
+                <Show when={engine().kind === 'seedvr2' || engine().kind === 'flashvsr' || engine().kind === 'relayvsr'}>
                     <ScaleChoice value={scale()} disabled={busy()} onChange={setScale} />
+                </Show>
+
+                <Show when={engine().kind === 'relayvsr'}>
+                    <p class="field__help">Модель держит весь клип в памяти: на очень длинных или больших видео её может не хватить — тогда обрежь видео и обработай его частями.</p>
                 </Show>
 
                 <Show when={engine().kind === 'fixed'}>

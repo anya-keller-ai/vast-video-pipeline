@@ -64,12 +64,19 @@ from ..open_h3 import (
     route_spec,
 )
 from ..pika import (
+    PIKA_DEFAULT_MODEL_VARIANT,
     PIKA_DRAFT_TO_FULL_NODE_CLASSES,
     PIKA_SAVE_NODE_ID,
     build_pika_ref2va_prompt,
+    pika_bundle_id,
     validate_pika_draft_metadata,
 )
 from ..readiness import ReadinessManager
+from ..relayvsr import (
+    RELAYVSR_SAVE_NODE_ID,
+    build_relayvsr_prompt,
+    relayvsr_bundle_id,
+)
 from ..seedvr2 import build_seedvr2_prompt
 from ..upscale_model import (
     UPSCALE_MODEL_SAVE_NODE_ID,
@@ -85,6 +92,7 @@ JobMode = Literal[
     "upscale_model",
     "interpolate",
     "open_h3",
+    "relayvsr",
 ]
 JobStatus = Literal["queued", "running", "complete", "error", "cancelled"]
 TERMINAL_STATUSES = frozenset({"complete", "error", "cancelled"})
@@ -160,6 +168,7 @@ class JobManager:
         guides: Sequence[GuideRequest] = (),
         draft_to_full: bool = False,
         draft_video_id: str | None = None,
+        model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
     ) -> dict[str, object]:
         async with self._submit_lock:
             return await self._start_pika_generation(
@@ -174,6 +183,7 @@ class JobManager:
                 guides,
                 draft_to_full,
                 draft_video_id,
+                model_variant,
             )
 
     async def _start_pika_generation(
@@ -189,8 +199,12 @@ class JobManager:
         guides: Sequence[GuideRequest] = (),
         draft_to_full: bool = False,
         draft_video_id: str | None = None,
+        model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
     ) -> dict[str, object]:
-        bundle_id = "pika_h3_flex_ref2va"
+        try:
+            bundle_id = pika_bundle_id(model_variant)
+        except ValueError as error:
+            raise JobRequestError(str(error)) from error
         await self._require_ready(bundle_id)
         if draft_to_full:
             await self._require_nodes(bundle_id, PIKA_DRAFT_TO_FULL_NODE_CLASSES)
@@ -274,6 +288,7 @@ class JobManager:
                     guides=guide_frames,
                     draft_to_full=draft_to_full,
                     draft_video=draft_filename,
+                    model_variant=model_variant,
                 )
             except ValueError as error:
                 raise JobRequestError(str(error)) from error
@@ -605,6 +620,33 @@ class JobManager:
                 raise JobRequestError(str(error)) from error
             return await self._submit(
                 job_id, "upscale_model", workflow, {video.id}, [], spec.bundle_id
+            )
+        except Exception:
+            self._cleanup_inputs({video.id}, [])
+            raise
+
+    async def start_relayvsr(self, video_id: str, scale: int) -> dict[str, object]:
+        async with self._submit_lock:
+            return await self._start_relayvsr(video_id, scale)
+
+    async def _start_relayvsr(self, video_id: str, scale: int) -> dict[str, object]:
+        try:
+            bundle_id = relayvsr_bundle_id(scale)
+        except ValueError as error:
+            raise JobRequestError(str(error)) from error
+        await self._require_ready(bundle_id)
+        await self._require_gpu_idle()
+        video = self._get_uploaded_file(video_id, "video")
+        job_id = uuid.uuid4().hex
+        try:
+            try:
+                workflow = build_relayvsr_prompt(
+                    job_id, video.filename, scale, secrets.randbits(32)
+                )
+            except ValueError as error:
+                raise JobRequestError(str(error)) from error
+            return await self._submit(
+                job_id, "relayvsr", workflow, {video.id}, [], bundle_id
             )
         except Exception:
             self._cleanup_inputs({video.id}, [])
@@ -1003,6 +1045,7 @@ class JobManager:
             output_node_id = {
                 "pika": PIKA_SAVE_NODE_ID,
                 "flashvsr": FLASHVSR_SAVE_NODE_ID,
+                "relayvsr": RELAYVSR_SAVE_NODE_ID,
                 "upscale_model": UPSCALE_MODEL_SAVE_NODE_ID,
                 "interpolate": INTERPOLATION_SAVE_NODE_ID,
             }.get(job.mode, "7")
@@ -1455,6 +1498,18 @@ def _node_label(mode: JobMode, node_id: str) -> str:
             "14": "Декодирую звук H3.",
             "15": "Собираю выходное видео.",
             "16": "Сохраняю MP4.",
+        }
+    elif mode == "relayvsr":
+        labels = {
+            "1": "Читаю исходное видео.",
+            "2": "Подготавливаю кадры и аудио.",
+            "3": "Загружаю модель RelayVSR.",
+            "4": "Загружаю Flash-декодер RelayVSR.",
+            "5": "Готовлю опорные кадры RelayVSR.",
+            "6": "Рисую опорные кадры RelayVSR.",
+            "7": "Восстанавливаю все кадры Flash-декодером.",
+            "8": "Собираю видео и сохраняю звук.",
+            RELAYVSR_SAVE_NODE_ID: "Сохраняю MP4.",
         }
     else:
         labels = {

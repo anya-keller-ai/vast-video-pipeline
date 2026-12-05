@@ -12,7 +12,8 @@
       ],
       "required_by": [
         "h3_base",
-        "pika_h3_flex_ref2va"
+        "pika_h3_flex_ref2va",
+        "pika_h3_flex_ref2va_pruned"
       ]
     },
     {
@@ -39,7 +40,8 @@
         "WASPikaH3FlexSampling"
       ],
       "required_by": [
-        "optional:pika_h3_flex_ref2va:draft_to_full"
+        "optional:pika_h3_flex_ref2va:draft_to_full",
+        "optional:pika_h3_flex_ref2va_pruned:draft_to_full"
       ]
     },
     {

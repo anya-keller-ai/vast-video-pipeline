@@ -7,4 +7,8 @@ export const PIKA_TOOL: ToolInfo<'pika'> = {
     facts: ['Ref2VA', '6 шагов', 'до 9 изображений', '24 fps'],
 }
 
-export const PIKA_BUNDLE_ID = 'pika_h3_flex_ref2va'
+/** Each H3 transformer variant has its own model bundle; the Pika LoRA is shared. */
+export const PIKA_BUNDLE_IDS = {
+    full: 'pika_h3_flex_ref2va',
+    pruned: 'pika_h3_flex_ref2va_pruned',
+} as const
