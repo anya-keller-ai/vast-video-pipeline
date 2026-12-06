@@ -69,6 +69,19 @@
             "loader": "comfyui-lora"
         },
         {
+            "id": "h3_realism_people_lora",
+            "repository": "fal/MiniMax-H3-Realism-People-LoRA",
+            "revision": "039cc8579d7aa357a882d7f4111b25da4f72dccc",
+            "source": "h3-realism-people-t2v-i2v-r2v.safetensors",
+            "target": "loras/h3-realism-people-t2v-i2v-r2v.safetensors",
+            "bytes": 131229656,
+            "sha256": "acc529601d2da117fb81179e76c56e488a3beab1171659d305f04fa3655b787e",
+            "required": false,
+            "license_review": "MiniMax H3 Community License (как у базовой модели); проверить условия перед коммерческим использованием.",
+            "format": "safetensors-lora",
+            "loader": "comfyui-lora"
+        },
+        {
             "id": "interp_film_net_fp16",
             "repository": "Comfy-Org/frame_interpolation",
             "source": "frame_interpolation/film_net_fp16.safetensors",
@@ -326,7 +339,8 @@
                 "h3_video_vae",
                 "h3_diffusion_ref2v_int8",
                 "h3_text_encoder_int8",
-                "pika_h3_flex_ref2va_lora"
+                "pika_h3_flex_ref2va_lora",
+                "h3_realism_people_lora"
             ],
             "runtime": "comfyui",
             "workflows": [
@@ -342,7 +356,8 @@
                 "h3_video_vae",
                 "h3_diffusion_ref2va_pruned_int8",
                 "h3_text_encoder_int8",
-                "pika_h3_flex_ref2va_lora"
+                "pika_h3_flex_ref2va_lora",
+                "h3_realism_people_lora"
             ],
             "runtime": "comfyui",
             "workflows": [

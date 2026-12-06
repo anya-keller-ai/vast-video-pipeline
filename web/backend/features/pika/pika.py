@@ -33,6 +33,12 @@ PIKA_DRAFT_TO_FULL_NODE_CLASSES = (
 )
 PIKA_REFINEMENT_KNOTS = "100, 40, 0"
 PIKA_DEFAULT_MODEL_VARIANT = "full"
+# Optional people-realism LoRA stacked after the Pika LoRA; the trigger word must lead
+# the prompt (model card of fal/MiniMax-H3-Realism-People-LoRA).
+PIKA_REALISM_LORA_ASSET = "h3_realism_people_lora"
+PIKA_REALISM_STRENGTHS = (0.6, 0.8, 1.0)
+PIKA_REALISM_TRIGGER = "r34l1sm"
+PIKA_REALISM_NODE_ID = "17"
 # Each H3 transformer variant has its own bundle; the Pika LoRA is shared.
 PIKA_MODEL_VARIANTS: dict[str, tuple[str, str]] = {
     "full": ("h3_diffusion_ref2v_int8", "pika_h3_flex_ref2va"),
@@ -88,9 +94,14 @@ def build_pika_ref2va_prompt(
     draft_to_full: bool = False,
     draft_video: str | None = None,
     model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
+    realism_strength: float | None = None,
 ) -> ComfyPrompt:
     """Build Pika Ref2VA or refine an uploaded draft at full resolution."""
     diffusion_asset, _ = _model_variant(model_variant)
+    if realism_strength is not None:
+        if realism_strength not in PIKA_REALISM_STRENGTHS:
+            raise ValueError("Сила «Реализма лиц»: 0.6, 0.8 или 1.0.")
+        prompt = _with_realism_trigger(prompt)
     if not reference_images and reference_video is None:
         raise ValueError("Pika Ref2VA требует изображение или видео-референс.")
     if draft_to_full and draft_video is None:
@@ -122,7 +133,18 @@ def build_pika_ref2va_prompt(
             "strength_model": 1.0,
         },
     )
-    graph["8"]["inputs"]["model"] = ["6", 0]
+    model_node_id = "6"
+    if realism_strength is not None:
+        graph[PIKA_REALISM_NODE_ID] = node(
+            "LoraLoaderModelOnly",
+            {
+                "model": ["6", 0],
+                "lora_name": model_filename(PIKA_REALISM_LORA_ASSET),
+                "strength_model": realism_strength,
+            },
+        )
+        model_node_id = PIKA_REALISM_NODE_ID
+    graph["8"]["inputs"]["model"] = [model_node_id, 0]
     graph["9"] = node("ManualSigmas", {"sigmas": PIKA_SIGMAS})
     graph["10"]["inputs"]["sampler_name"] = PIKA_SAMPLER
     graph[PIKA_SAVE_NODE_ID]["inputs"]["filename_prefix"] = (
@@ -130,9 +152,18 @@ def build_pika_ref2va_prompt(
     )
     if draft_to_full:
         graph.update(
-            _build_draft_to_full_nodes(graph, seed, guides, draft_video, frame_count)
+            _build_draft_to_full_nodes(
+                graph, seed, guides, draft_video, frame_count, model_node_id
+            )
         )
     return graph
+
+
+def _with_realism_trigger(prompt: str) -> str:
+    text = prompt.lstrip()
+    if text.lower().startswith(PIKA_REALISM_TRIGGER):
+        return text
+    return f"{PIKA_REALISM_TRIGGER}, {text}"
 
 
 def _build_draft_to_full_nodes(
@@ -141,6 +172,7 @@ def _build_draft_to_full_nodes(
     guides: Sequence[GuideFrame],
     draft_video: str | None,
     frame_count: int,
+    model_node_id: str,
 ) -> ComfyPrompt:
     if draft_video is None:
         raise ValueError("Для refinement загрузите готовый draft MP4.")
@@ -190,7 +222,7 @@ def _build_draft_to_full_nodes(
         "67": node("MiniMaxH3ReferenceToVideo", full_conditioning),
         "68": node(
             "BasicGuider",
-            {"model": _link("6"), "conditioning": _link("67")},
+            {"model": _link(model_node_id), "conditioning": _link("67")},
         ),
         "69": node("WASPikaH3FlexSampling", {"knots": PIKA_REFINEMENT_KNOTS}),
         "70": node("RandomNoise", {"noise_seed": seed}),

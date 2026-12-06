@@ -10,6 +10,9 @@ from .pika import (
     PIKA_MODEL_VARIANTS as PIKA_MODEL_VARIANTS,
 )
 from .pika import (
+    PIKA_REALISM_STRENGTHS as PIKA_REALISM_STRENGTHS,
+)
+from .pika import (
     PIKA_SAVE_NODE_ID as PIKA_SAVE_NODE_ID,
 )
 from .pika import (
@@ -28,6 +31,7 @@ __all__ = [
     "PIKA_DEFAULT_MODEL_VARIANT",
     "PIKA_DRAFT_TO_FULL_NODE_CLASSES",
     "PIKA_MODEL_VARIANTS",
+    "PIKA_REALISM_STRENGTHS",
     "PIKA_SAVE_NODE_ID",
     "validate_pika_draft_metadata",
 ]

@@ -152,6 +152,7 @@ class JobManager:
         draft_to_full: bool = False,
         draft_video_id: str | None = None,
         model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
+        realism_strength: float | None = None,
     ) -> dict[str, object]:
         async with self._submit_lock:
             return await self._start_pika_generation(
@@ -167,6 +168,7 @@ class JobManager:
                 draft_to_full,
                 draft_video_id,
                 model_variant,
+                realism_strength,
             )
 
     async def _start_pika_generation(
@@ -183,6 +185,7 @@ class JobManager:
         draft_to_full: bool = False,
         draft_video_id: str | None = None,
         model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
+        realism_strength: float | None = None,
     ) -> dict[str, object]:
         try:
             bundle_id = pika_bundle_id(model_variant)
@@ -272,6 +275,7 @@ class JobManager:
                     draft_to_full=draft_to_full,
                     draft_video=draft_filename,
                     model_variant=model_variant,
+                    realism_strength=realism_strength,
                 )
             except ValueError as error:
                 raise JobRequestError(str(error)) from error

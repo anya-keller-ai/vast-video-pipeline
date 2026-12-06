@@ -232,6 +232,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     "draftToFull": True,
                     "draftVideoId": "draft",
                     "modelVariant": "pruned",
+                    "realismStrength": 0.8,
                 },
             )
         self.assertEqual(response.status, 202)
@@ -248,6 +249,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             True,
             "draft",
             "pruned",
+            0.8,
         )
 
     async def test_pika_requires_a_draft_video_only_when_refinement_is_enabled(
@@ -356,6 +358,9 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             {"resolution": 1080},
             {"modelVariant": "tiny"},
             {"modelVariant": 1},
+            {"realismStrength": 0.5},
+            {"realismStrength": True},
+            {"realismStrength": "1.0"},
         ):
             with self.subTest(update=update):
                 with patch.object(manager, "start_pika_generation", start):

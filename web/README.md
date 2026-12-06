@@ -149,6 +149,13 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 - Исправлен readiness progress: Hugging Face Hub 1.32 создаёт process-unique `.incomplete`; устаревший более крупный partial не должен маскировать свежий активный. Regression фиксирует большой stale и меньший active partial. Скриншот и JSON сверки UI/API лежат в `outputs/workbench-checks/2026-10-06/ui-progress-counter.png` и `.json`.
 - ComfyUI не перезапускался, публичные порты и новые инстансы не создавались. После согласованного уточнения настройки 5–15 секунд, fixed 1344×768 и Turbo LoRA реализованы локально; 52 backend tests, 18 frontend tests, 5 E2E, Ruff, basedpyright, ESLint, typecheck и build проходят. Текущий удалённый `current` всё ещё указывает на предыдущий release `20261006T181433Z-269e2987`: новая сборка не была staged/deployed, потому что SSH `root@83.233.229.248:28698` и старый local forward получили `Connection refused`. Отдельный real no-LoRA/20-step GPU output ещё не проверен. Readiness, прежние GPU/media results и локальная regression сводка лежат в ignored `outputs/workbench-checks/2026-10-06/`; smoke helper для возобновления — `h3-no-lora-smoke.mjs`. Приёмка Аней остаётся открытой; коммитов нет.
 
+## Pika: «Реализм лиц»
+
+- Необязательная LoRA `fal/MiniMax-H3-Realism-People-LoRA` @ `039cc857` (`h3-realism-people-t2v-i2v-r2v.safetensors`, 131 МБ, rank 32, MiniMax H3 Community License) входит в оба комплекта Pika.
+- В шаге «Параметры» выбор «Выкл» / «Мягко 0.6» / «Средне 0.8» / «Полностью 1.0»; API — поле `realismStrength` режима `pika` (`null`, 0.6, 0.8, 1.0, иначе 400).
+- При включении граф добавляет `LoraLoaderModelOnly` (узел 17) после LoRA Pika, сэмплер и guider «Черновик → полный размер» берут модель из него; промт автоматически начинается с триггера `r34l1sm`, если он уже не написан.
+- Не проверено на GPU: совместное действие с LoRA Pika и работа на int8/pruned модели (LoRA обучена на полной H3).
+
 ## RelayVSR ×2 и ×4
 
 - Один инструмент с выбором ×2/×4 на встроенных узлах ComfyUI `RelayVSRConditioning` и `VSRDecode` (с ComfyUI `2f8943324e`; образ закрепляет `8c0b9b2e`). Граф в `web/backend/features/relayvsr/` повторяет официальный шаблон `utility_relayvsr_video_x2_upscale.json`: `LoadVideo` → `GetVideoComponents` → `UNETLoader` + `VAELoader` → `RelayVSRConditioning` → `KSampler` (1 шаг, cfg 1, euler/simple) → `VSRDecode` → `CreateVideo` (FPS и звук исходника) → `SaveVideo`. API: `POST /api/jobs` с `mode=relayvsr`, `videoId`, `scale` 2 или 4.

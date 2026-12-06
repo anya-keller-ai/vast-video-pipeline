@@ -4,6 +4,8 @@ import type { H3Resolution } from './h3-generation'
 
 export type RefImageSize = 'match' | 'max'
 export type PikaModelVariant = 'full' | 'pruned'
+/** Strength of the people-realism LoRA; null keeps it off. */
+export type RealismStrength = 0.6 | 0.8 | 1
 
 export interface PikaGuide {
     file: File
@@ -21,6 +23,7 @@ export interface PikaJobOptions {
     seed: number
     refImageSize: RefImageSize
     modelVariant: PikaModelVariant
+    realismStrength: RealismStrength | null
     draftToFull: boolean
     draftVideo: File | null
 }
@@ -60,6 +63,7 @@ export function runPikaJob(options: PikaJobOptions, onUpdate: JobProgressListene
             seed: options.seed,
             refImageSize: options.refImageSize,
             modelVariant: options.modelVariant,
+            realismStrength: options.realismStrength,
             draftToFull: options.draftToFull,
             draftVideoId,
             referenceAudioIds,

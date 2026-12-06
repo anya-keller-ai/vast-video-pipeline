@@ -26,7 +26,11 @@ from ..h3 import H3_DEFAULT_RESOLUTION, H3_RESOLUTIONS, GuideRequest
 from ..jobs import JobManager, JobNotReadyError, JobRequestError
 from ..model_bundles import ModelBundleError, ModelBundleManager
 from ..open_h3 import open_h3_workflow_path
-from ..pika import PIKA_DEFAULT_MODEL_VARIANT, PIKA_MODEL_VARIANTS
+from ..pika import (
+    PIKA_DEFAULT_MODEL_VARIANT,
+    PIKA_MODEL_VARIANTS,
+    PIKA_REALISM_STRENGTHS,
+)
 from ..readiness import ReadinessManager
 
 SETTINGS_KEY = web.AppKey("settings", Settings)
@@ -361,6 +365,13 @@ async def start_job(request: web.Request) -> web.Response:
             or model_variant not in PIKA_MODEL_VARIANTS
         ):
             raise ValueError("modelVariant must be full or pruned.")
+        realism_strength = payload.get("realismStrength")
+        if realism_strength is not None and (
+            isinstance(realism_strength, bool)
+            or not isinstance(realism_strength, (int, float))
+            or float(realism_strength) not in PIKA_REALISM_STRENGTHS
+        ):
+            raise ValueError("realismStrength must be null, 0.6, 0.8 or 1.0.")
         result = await manager.start_pika_generation(
             prompt,
             cast(list[str], images),
@@ -374,6 +385,7 @@ async def start_job(request: web.Request) -> web.Response:
             draft_to_full,
             draft_video,
             model_variant,
+            None if realism_strength is None else float(realism_strength),
         )
     elif mode == "interpolate":
         video = payload.get("videoId")

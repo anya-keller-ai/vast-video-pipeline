@@ -227,7 +227,7 @@ class ModelManifestTests(unittest.TestCase):
         self.assertTrue(pika.execution_enabled)
         self.assertEqual(
             set(pika.asset_ids) - set(bundles_by_id["h3_base"].asset_ids),
-            {"pika_h3_flex_ref2va_lora"},
+            {"pika_h3_flex_ref2va_lora", "h3_realism_people_lora"},
         )
         self.assertNotIn("h3_fun_inpaint", bundles_by_id)
         self.assertFalse(

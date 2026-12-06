@@ -222,3 +222,56 @@ class PikaModelVariantTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(ValueError, "full или pruned"):
             _ = pika_bundle_id("tiny")
+
+
+class PikaRealismLoraTests(unittest.TestCase):
+    def test_graph_and_prompt_are_unchanged_without_realism(self) -> None:
+        graph = build_pika_ref2va_prompt("scene", "job", ["r.png"], None, 5.0, 1)
+
+        self.assertNotIn("17", graph)
+        self.assertEqual(graph["8"]["inputs"]["model"], ["6", 0])
+        self.assertNotIn("r34l1sm", str(graph))
+
+    def test_realism_lora_follows_pika_lora_and_feeds_the_sampler(self) -> None:
+        graph = build_pika_ref2va_prompt(
+            "<Picture 1> smiles", "job", ["r.png"], None, 5.0, 1, realism_strength=0.8
+        )
+
+        realism = graph["17"]
+        self.assertEqual(realism["class_type"], "LoraLoaderModelOnly")
+        self.assertEqual(realism["inputs"]["model"], ["6", 0])
+        self.assertEqual(
+            realism["inputs"]["lora_name"],
+            "h3-realism-people-t2v-i2v-r2v.safetensors",
+        )
+        self.assertEqual(realism["inputs"]["strength_model"], 0.8)
+        self.assertEqual(graph["8"]["inputs"]["model"], ["17", 0])
+        self.assertIn("r34l1sm, <Picture 1> smiles", str(graph))
+
+    def test_existing_trigger_is_not_duplicated(self) -> None:
+        graph = build_pika_ref2va_prompt(
+            "r34l1sm, a face", "job", ["r.png"], None, 5.0, 1, realism_strength=1.0
+        )
+
+        self.assertEqual(str(graph).count("r34l1sm"), 1)
+
+    def test_draft_to_full_guider_uses_the_realism_model(self) -> None:
+        graph = build_pika_ref2va_prompt(
+            "scene",
+            "job",
+            ["r.png"],
+            None,
+            5.0,
+            1,
+            draft_to_full=True,
+            draft_video="draft.mp4",
+            realism_strength=0.6,
+        )
+
+        self.assertEqual(graph["68"]["inputs"]["model"], ["17", 0])
+
+    def test_rejects_unknown_realism_strength(self) -> None:
+        with self.assertRaisesRegex(ValueError, "0.6, 0.8 или 1.0"):
+            _ = build_pika_ref2va_prompt(
+                "scene", "job", ["r.png"], None, 5.0, 1, realism_strength=0.5
+            )

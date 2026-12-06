@@ -305,7 +305,7 @@ test('real Pika mode sends prompt, all nine images and video then previews serve
         referenceImageIds: Array.from({ length: 9 }, () => expect.any(String) as unknown), referenceVideoId: expect.any(String),
         referenceAudioIds: [expect.any(String) as unknown, expect.any(String) as unknown],
         durationSeconds: 8, resolution: 'draft', seed: expect.any(Number), refImageSize: 'match',
-        modelVariant: 'full', draftToFull: false, draftVideoId: null,
+        modelVariant: 'full', realismStrength: null, draftToFull: false, draftVideoId: null,
     })
     await expect(page.getByText('Mock', { exact: true })).toHaveCount(0)
 })
@@ -321,6 +321,18 @@ test('real mode sends the RelayVSR scale without other upscale fields', async ({
         await expectRealOutput(page, 'upscale')
         expect(requests.at(-1)).toEqual({ mode: 'relayvsr', videoId: expect.any(String), scale })
     }
+})
+
+test('real Pika mode sends the chosen realism LoRA strength', async ({ page }) => {
+    const requests = await mockRealApi(page)
+    await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
+    await expect(page.getByRole('radio', { name: /^Выкл/ })).toBeChecked()
+    await page.getByRole('radio', { name: /^Средне/ }).check()
+    await expect(page.getByText(/автоматически встаёт триггер r34l1sm/)).toBeVisible()
+    await promptBox(page).fill('<Picture 1> smiles at the camera.')
+    await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
+    await expectRealOutput(page, 'generation')
+    expect(requests.at(-1)).toEqual(expect.objectContaining({ mode: 'pika', realismStrength: 0.8, prompt: '<Picture 1> smiles at the camera.' }))
 })
 
 test('real Pika mode sends the pruned model variant and checks its own bundle', async ({ page }) => {
