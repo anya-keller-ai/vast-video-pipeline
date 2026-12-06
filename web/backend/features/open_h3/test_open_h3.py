@@ -236,3 +236,51 @@ class ComboWidgetSpecTests(unittest.TestCase):
 
         self.assertTrue(_is_widget_spec([["model_a.safetensors"], {}]))
         self.assertFalse(_is_widget_spec([]))
+
+
+class ComfyUiSchemaCompatibilityTests(unittest.TestCase):
+    def test_nested_dynamic_combo_fields_are_expanded_with_dotted_names(self) -> None:
+        from .open_h3 import _schema_field_names
+        from .testing import REAL_SCHEMAS
+
+        save_video = _schema_field_names(_mapping(REAL_SCHEMAS["SaveVideo"]))
+        upscaler = _schema_field_names(
+            _mapping(REAL_SCHEMAS["MinimaxH3LatentUpscaler3D"])
+        )
+
+        self.assertLessEqual(
+            {"format", "format.codec", "format.codec.encoding"}, save_video
+        )
+        self.assertLessEqual({"mode", "mode.width", "mode.height"}, upscaler)
+
+    def test_control_after_generate_value_is_skipped(self) -> None:
+        from .open_h3 import _widget_inputs
+
+        node_info: dict[str, object] = {
+            "input": {
+                "required": {
+                    "noise_seed": [
+                        "INT",
+                        {"default": 0, "control_after_generate": True},
+                    ]
+                }
+            },
+            "input_order": {"required": ["noise_seed"]},
+        }
+        node: dict[str, object] = {"widgets_values": [42, "randomize"]}
+
+        self.assertEqual(_widget_inputs(node, node_info), {"noise_seed": 42})
+
+    def test_create_video_uses_explicit_inputs_despite_new_optional_widgets(
+        self,
+    ) -> None:
+        route = "latent_upscale_2k_to_4k"
+        info = _object_info(route)
+        prompt = build_open_h3_prompt(route, info, "in.mp4", "", "job", 1, 24.0, 120)
+        create = next(
+            node for node in prompt.values() if node["class_type"] == "CreateVideo"
+        )
+
+        self.assertEqual(create["inputs"]["bit_depth"], 8)
+        self.assertEqual(create["inputs"]["color_space"], "sRGB")
+        self.assertNotIn("chroma_subsampling", create["inputs"])

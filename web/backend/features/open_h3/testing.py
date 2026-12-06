@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import cast
 
 from .open_h3 import load_open_h3_workflow
 
 MODEL_SUFFIXES = (".safetensors", ".pth")
+# Real /object_info entries captured from the pinned ComfyUI build: these nodes
+# use optional widgets and nested dynamic combos that a synthetic schema hides.
+REAL_SCHEMA_PATH = (
+    Path(__file__).parent / "fixtures" / "comfyui_8c0b9b2e_dynamic_nodes.json"
+)
+REAL_SCHEMAS = cast(
+    dict[str, object], json.loads(REAL_SCHEMA_PATH.read_text(encoding="utf-8"))
+)
 WIDGET_NAMES = {
     "LoadVideo": ("video",),
     "UNETLoader": ("unet_name", "weight_dtype"),
@@ -84,6 +94,9 @@ def object_info(route: str) -> dict[str, object]:
     result: dict[str, object] = {}
     for node in nodes(workflow):
         node_type = str(node["type"])
+        if node_type in REAL_SCHEMAS:
+            result[node_type] = json.loads(json.dumps(REAL_SCHEMAS[node_type]))
+            continue
         widgets = node.get("widgets_values")
         widget_values = widgets if isinstance(widgets, list) else []
         names = WIDGET_NAMES.get(

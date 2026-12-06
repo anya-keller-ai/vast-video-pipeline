@@ -110,9 +110,16 @@ ROUTES: dict[OpenH3Route, OpenH3RouteSpec] = {
     ),
 }
 
+CREATE_VIDEO_WIDGETS = ("fps", "bit_depth", "color_space")
+# Frontend-only widget saved in widgets_values right after seed-like inputs;
+# it is never sent to the ComfyUI API.
+CONTROL_AFTER_GENERATE_WIDGET = "\x00control_after_generate"
 UI_ONLY_NODE_TYPES = frozenset({"MarkdownNote", "Note"})
+# Nodes whose inputs are always set by explicit overrides: their schemas grow
+# optional widgets or nested dynamic combos between ComfyUI releases.
 DYNAMIC_OVERRIDE_TYPES = frozenset(
     {
+        "CreateVideo",
         "SaveVideo",
         "MinimaxH3LatentUpscaler3D",
         "VAEDecodeTiled",
@@ -324,6 +331,11 @@ def build_open_h3_prompt(
         _set_single_widget(workflow, "CLIPTextEncode", 0, prompt_text)
         _set_single_widget(workflow, "RandomNoise", 0, seed)
         _set_single_widget(workflow, "OpenH3RegenPrepareDraft", 1, 360)
+        overrides[_node_id(_single_node(workflow, "CreateVideo"))] = {
+            "fps": 24.0,
+            "bit_depth": "auto",
+            "color_space": "sRGB",
+        }
     elif route in {"open_h3_ic_2k", "open_h3_ic_4k"}:
         width, height = spec.output_size
         draft = _single_node(workflow, "OpenH3ICDraft")
@@ -490,6 +502,7 @@ def _widget_inputs(
     return {
         name: _serialize_widget(value)
         for name, value in zip(selected_names, values, strict=True)
+        if name != CONTROL_AFTER_GENERATE_WIDGET
     }
 
 
@@ -507,7 +520,15 @@ def _widget_names(node_info: Mapping[str, object]) -> list[str]:
             spec = schema_group.get(raw_name)
             if _is_widget_spec(spec):
                 names.append(raw_name)
+                if _has_control_after_generate(spec):
+                    names.append(CONTROL_AFTER_GENERATE_WIDGET)
     return names
+
+
+def _has_control_after_generate(spec: object) -> bool:
+    values = _list_value(spec)
+    options = _string_mapping(values[1]) if len(values) > 1 else None
+    return bool(options and options.get("control_after_generate"))
 
 
 def _is_widget_spec(value: object) -> bool:
@@ -544,6 +565,7 @@ def _socket_widget_name(socket: Mapping[str, object]) -> str | None:
 
 def _dynamic_schema_issues(route: str, object_info: Mapping[str, object]) -> list[str]:
     required_fields: dict[str, set[str]] = {
+        "CreateVideo": set(CREATE_VIDEO_WIDGETS),
         "SaveVideo": set(SAVE_VIDEO_WIDGETS),
     }
     if route != "nvidia_regenerate_2k":
@@ -564,11 +586,8 @@ def _dynamic_schema_issues(route: str, object_info: Mapping[str, object]) -> lis
 
 
 def _schema_field_names(node_info: Mapping[str, object]) -> set[str]:
-    names: set[str] = set()
     input_schema = _string_mapping(node_info.get("input")) or {}
-    for group_name in ("required", "optional"):
-        group = _string_mapping(input_schema.get(group_name)) or {}
-        names.update(group)
+    names = _input_group_field_names(input_schema, "")
     input_order = _string_mapping(node_info.get("input_order")) or {}
     for group_name in ("required", "optional"):
         names.update(
@@ -577,6 +596,33 @@ def _schema_field_names(node_info: Mapping[str, object]) -> set[str]:
             if isinstance(value, str)
         )
     return names
+
+
+def _input_group_field_names(inputs: Mapping[str, object], prefix: str) -> set[str]:
+    """Collect field names, expanding dynamic combos into dotted child names."""
+    names: set[str] = set()
+    for group_name in ("required", "optional"):
+        group = _string_mapping(inputs.get(group_name)) or {}
+        for name, spec in group.items():
+            full_name = f"{prefix}{name}"
+            names.add(full_name)
+            for option_inputs in _dynamic_combo_option_inputs(spec):
+                names.update(_input_group_field_names(option_inputs, f"{full_name}."))
+    return names
+
+
+def _dynamic_combo_option_inputs(spec: object) -> list[Mapping[str, object]]:
+    values = _list_value(spec)
+    if len(values) < 2 or values[0] != "COMFY_DYNAMICCOMBO_V3":
+        return []
+    options = _string_mapping(values[1]) or {}
+    result: list[Mapping[str, object]] = []
+    for raw_option in _list_value(options.get("options")):
+        option = _string_mapping(raw_option)
+        option_inputs = _string_mapping(option.get("inputs")) if option else None
+        if option_inputs is not None:
+            result.append(option_inputs)
+    return result
 
 
 def _active_nodes(workflow: Mapping[str, object]) -> list[Mapping[str, object]]:
