@@ -85,6 +85,39 @@
       "required_by": [
         "context_loop"
       ]
+    },
+    {
+      "id": "open_h3_regenerate",
+      "repository": "https://github.com/rdh9616/ComfyUI-Open-H3-Regenerate",
+      "commit": "46ff77854417ed6d6f99d10ee4430faa7e9e72bf",
+      "license": "Apache-2.0",
+      "provides": [
+        "OpenH3RegenPrepareDraft",
+        "OpenH3RegenLora",
+        "OpenH3RegenUpscale",
+        "OpenH3RegenRefineLatent",
+        "OpenH3RegenSigmas",
+        "OpenH3RegenFastVAEDecode",
+        "OpenH3RegenFinish"
+      ],
+      "required_by": [
+        "nvidia_regenerate_2k"
+      ]
+    },
+    {
+      "id": "open_h3_regenerate_ic",
+      "repository": "https://github.com/slmonker/ComfyUI-OpenH3Regenerate2KIC",
+      "commit": "a85bd9664a752637c5ec88bf4b1930b4688fc251",
+      "license": "Apache-2.0",
+      "provides": [
+        "OpenH3ICDraft",
+        "OpenH3ICPrompt",
+        "OpenH3ICComposeLatent",
+        "OpenH3ICSigmas"
+      ],
+      "required_by": [
+        "open_h3_ic"
+      ]
     }
   ]
 }

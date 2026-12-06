@@ -19,13 +19,21 @@
             "repository": "https://github.com/kijai/ComfyUI-KJNodes",
             "commit": "d3cfe21625e5170126ce06fbfcfe1d88108688c3"
         },
-        "h3_turbo": {
-            "repository": "https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo",
-            "commit": "4274783a23afcfdbea3b4876cb79effd6c510785"
-        },
         "video_helper_suite": {
             "repository": "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite",
             "commit": "4d907bee61e92c2e65af3bd6383a4e4d356126d1"
+        },
+        "was_node_suite": {
+            "repository": "https://github.com/WASasquatch/was-node-suite-comfyui",
+            "commit": "44aec45c569849f6cb0415e143ecbdc4a19b16ec"
+        },
+        "open_h3_regenerate": {
+            "repository": "https://github.com/rdh9616/ComfyUI-Open-H3-Regenerate",
+            "commit": "46ff77854417ed6d6f99d10ee4430faa7e9e72bf"
+        },
+        "open_h3_regenerate_ic": {
+            "repository": "https://github.com/slmonker/ComfyUI-OpenH3Regenerate2KIC",
+            "commit": "a85bd9664a752637c5ec88bf4b1930b4688fc251"
         }
     },
     "python_packages": {

@@ -99,7 +99,7 @@ class OpenH3WorkflowTests(unittest.TestCase):
                             self.assertNotIn("/", value)
                             self.assertNotIn("\\\\", value)
 
-    def test_readiness_checks_nodes_models_schema_and_license_without_network(
+    def test_license_issues_are_warnings_that_do_not_block_readiness(
         self,
     ) -> None:
         for route in ROUTE_KEYS:
@@ -109,7 +109,7 @@ class OpenH3WorkflowTests(unittest.TestCase):
                 self.assertEqual(inspection.missing_models, ())
                 self.assertEqual(inspection.schema_issues, ())
                 self.assertTrue(inspection.license_issues)
-                self.assertFalse(inspection.ready)
+                self.assertTrue(inspection.ready)
 
     def test_builder_uses_exact_dynamiccombo_fields_and_retains_audio(self) -> None:
         for route in ROUTE_KEYS:

@@ -342,8 +342,8 @@ class JobManager:
         return {
             "ready": error is None,
             "message": error
-            or "Узлы, модели, лицензии и очередь проверены; перед отправкой "
-            "workflow GPU будет проверен повторно.",
+            or "Узлы, модели и очередь проверены; перед отправкой "
+            "workflow GPU будет проверен повторно. Лицензии подтверждаешь ты.",
             "missingNodes": list(inspection.missing_nodes) if inspection else [],
             "missingModels": list(inspection.missing_models) if inspection else [],
             "schemaIssues": list(inspection.schema_issues) if inspection else [],
@@ -1006,13 +1006,6 @@ class JobManager:
                 inspection,
                 "Схема ComfyUI не совпадает с workflow: "
                 + "; ".join(inspection.schema_issues),
-            )
-        if inspection.license_issues:
-            return (
-                object_info,
-                inspection,
-                "Лицензии или территория не подтверждены: "
-                + "; ".join(inspection.license_issues),
             )
         return object_info, inspection, None
 

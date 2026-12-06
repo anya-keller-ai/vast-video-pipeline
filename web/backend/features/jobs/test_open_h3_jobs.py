@@ -112,10 +112,14 @@ class OpenH3JobTests(unittest.IsolatedAsyncioTestCase):
         comfy.queue.assert_not_awaited()
         comfy.submit_prompt.assert_not_awaited()
 
-    async def test_unconfirmed_weight_license_blocks_submission(self) -> None:
+    async def test_license_warnings_do_not_block_an_acknowledged_job(self) -> None:
         manager, comfy = self.make_manager()
+        gpu_idle = AsyncMock(side_effect=JobNotReadyError("GPU check reached"))
 
-        with self.assertRaisesRegex(JobNotReadyError, "Лицензии или территория"):
+        with (
+            patch.object(manager, "_require_gpu_idle", gpu_idle),
+            self.assertRaisesRegex(JobNotReadyError, "GPU check reached"),
+        ):
             await manager.start_open_h3(
                 "open_h3_ic_2k",
                 "a" * 32,
@@ -123,6 +127,5 @@ class OpenH3JobTests(unittest.IsolatedAsyncioTestCase):
                 True,
             )
 
-        comfy.queue.assert_not_awaited()
-        comfy.connect_websocket.assert_not_awaited()
+        comfy.object_info.assert_awaited()
         comfy.submit_prompt.assert_not_awaited()

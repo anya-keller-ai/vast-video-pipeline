@@ -68,7 +68,6 @@ function readinessItems(readiness: OpenH3Readiness | null): string[] {
         ...readiness.missingNodes.map((value) => `Узел: ${value}`),
         ...readiness.missingModels.map((value) => `Модель: ${value}`),
         ...readiness.schemaIssues,
-        ...readiness.licenseIssues,
     ]
 }
 
@@ -252,7 +251,7 @@ export function OpenH3Workbench(props: { active: boolean; kicker: string; models
                                 </ul>
                             </Show>
                         </Show>
-                        <p class="card__footnote">Workflow отправляется только в loopback ComfyUI и только при пустой очереди. Неизвестные схемы и неподтверждённые лицензии блокируют запуск.</p>
+                        <p class="card__footnote">Workflow отправляется только в loopback ComfyUI и только при пустой очереди. Недостающие узлы, модели и неизвестные схемы блокируют запуск.</p>
                     </section>
                     <ModelsCard bundleId={ROUTE_BUNDLE_IDS[route()]} models={props.models} />
                     <ResultPanel
@@ -326,7 +325,10 @@ export function OpenH3Workbench(props: { active: boolean; kicker: string; models
                     />
                     <span>Я проверила применимость лицензий MiniMax H3 и производных в своей территории.</span>
                 </label>
-                <p class="field__help">Подтверждение не снимает блокировку, если отдельная лицензия веса или территория ещё не проверены.</p>
+                <Show when={(readiness()?.licenseIssues.length ?? 0) > 0}>
+                    <Notice tone="warning" role="status">{`Не подтверждено для этого маршрута: ${(readiness()?.licenseIssues ?? []).join(' ')}`}</Notice>
+                </Show>
+                <p class="field__help">Предупреждения о лицензиях не блокируют запуск: решение за тобой.</p>
             </FormSection>
 
             <RunBar

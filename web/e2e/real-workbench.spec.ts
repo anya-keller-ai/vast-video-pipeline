@@ -170,6 +170,25 @@ async function expectRealOutput(page: Page, mode: 'generation' | 'upscale'): Pro
     expect((await download).suggestedFilename()).toBe('mocked-model-result.webm')
 }
 
+test('H3 Regenerate shows license issues as a warning instead of blocking a ready route', async ({ page }) => {
+    await installModelBundleDownloadMock(page)
+    await page.route('**/api/open-h3/readiness**', (route) => route.fulfill({ json: {
+        ready: true,
+        message: 'Route checked.',
+        missingNodes: [],
+        missingModels: [],
+        schemaIssues: [],
+        licenseIssues: ['Territory not verified.'],
+    } }))
+    await page.goto('/')
+    await toolLink(page, 'H3 Regenerate').click()
+    await page.getByRole('button', { name: 'Проверить', exact: true }).click()
+    await expect(page.getByText('Route checked.')).toBeVisible()
+    await expect(page.getByText('Не подтверждено для этого маршрута: Territory not verified.')).toBeVisible()
+    await expect(page.getByText('Маршрут ещё не готов — смотри проверку в правой колонке.')).toHaveCount(0)
+    await expect(page.getByText('Добавь исходное видео MP4.')).toBeVisible()
+})
+
 test('downloads only the explicitly selected Context Loop and H3 route bundles', async ({ page }) => {
     const downloads = await installModelBundleDownloadMock(page)
     await page.goto('/')

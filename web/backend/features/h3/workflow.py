@@ -104,12 +104,6 @@ def _load_h3_generation_config() -> H3GenerationConfig:
     if draft_profile.fps != base_profile.fps:
         raise ValueError("H3 draft preset must share the FPS of the base preset.")
 
-    base_lora = _required_nullable_string(
-        _required_mapping(h3_profiles, "hero_base"), "turbo_lora"
-    )
-    if base_lora is not None:
-        raise ValueError("H3 hero_base preset must not use Turbo LoRA.")
-
     rules = _required_mapping(presets, "rules")
     duration = _required_mapping(rules, "h3_generation_duration")
     result = H3GenerationConfig(

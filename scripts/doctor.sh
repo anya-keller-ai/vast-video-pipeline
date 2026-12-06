@@ -59,7 +59,9 @@ echo "OK   ComfyUI $comfyui_root"
 for node in \
 	ComfyUI-MultiGPU \
 	ComfyUI-KJNodes \
-	ComfyUI-MiniMax-H3-Turbo \
+	was-node-suite-comfyui \
+	ComfyUI-Open-H3-Regenerate \
+	ComfyUI-OpenH3Regenerate2KIC \
 	ComfyUI-VideoHelperSuite; do
 	if [[ ! -d "$comfyui_root/custom_nodes/$node" ]]; then
 		echo "ERROR: missing custom node: $node" >&2

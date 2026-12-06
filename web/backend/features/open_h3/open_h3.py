@@ -56,12 +56,7 @@ class OpenH3Inspection:
 
     @property
     def ready(self) -> bool:
-        return not (
-            self.missing_nodes
-            or self.missing_models
-            or self.schema_issues
-            or self.license_issues
-        )
+        return not (self.missing_nodes or self.missing_models or self.schema_issues)
 
 
 ROUTES: dict[OpenH3Route, OpenH3RouteSpec] = {
