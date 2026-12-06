@@ -291,33 +291,6 @@ test('real Pika mode sends prompt, all nine images and video then previews serve
     await expect(page.getByText('Mock', { exact: true })).toHaveCount(0)
 })
 
-test('real mode sends SeedVR2 scale ×2 and ×4 without calling browser demo', async ({ page }) => {
-    const requests = await mockRealApi(page)
-    await toolLink(page, 'SeedVR2').click()
-    const video = await makePlayableWebM(page)
-    await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
-    for (const scale of [2, 4] as const) {
-        await page.getByRole('radio', { name: `×${scale} ${scale} раза`, exact: true }).check()
-        await page.getByRole('button', { name: `Запустить upscale ×${scale}` }).click()
-        await expectRealOutput(page, 'upscale')
-    }
-    expect(requests).toEqual([2, 4].map((scale) => ({ mode: 'upscale', videoId: expect.any(String), scale, model: '7b_sharp', batchSize: 1, temporalOverlap: 0 })))
-    await expect(page.getByText('Mock', { exact: true })).toHaveCount(0)
-})
-
-test('real mode sends FlashVSR+ variant and scale without SeedVR2 fields', async ({ page }) => {
-    const requests = await mockRealApi(page)
-    const video = await makePlayableWebM(page)
-    for (const [tab, variant] of [['FlashVSR+ Turbo', 'turbo'], ['FlashVSR+ Base', 'base']] as const) {
-        await toolLink(page, tab).click()
-        await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
-        await page.getByRole('radio', { name: '×4 4 раза', exact: true }).check()
-        await page.getByRole('button', { name: 'Запустить upscale ×4' }).click()
-        await expectRealOutput(page, 'upscale')
-        expect(requests.at(-1)).toEqual({ mode: 'flashvsr', videoId: expect.any(String), scale: 4, variant })
-    }
-})
-
 test('real mode sends the RelayVSR scale without other upscale fields', async ({ page }) => {
     const requests = await mockRealApi(page)
     const video = await makePlayableWebM(page)
@@ -328,21 +301,6 @@ test('real mode sends the RelayVSR scale without other upscale fields', async ({
         await page.getByRole('button', { name: `Запустить upscale ×${scale}` }).click()
         await expectRealOutput(page, 'upscale')
         expect(requests.at(-1)).toEqual({ mode: 'relayvsr', videoId: expect.any(String), scale })
-    }
-})
-
-test('real mode sends the model key for each fixed-scale upscale tab', async ({ page }) => {
-    const requests = await mockRealApi(page)
-    const video = await makePlayableWebM(page)
-    for (const [tab, model, scale] of [
-        ['RealESRGAN x2plus', 'realesrgan_x2plus', 2],
-        ['RealESRGAN AnimeVideo-v3', 'realesrgan_animevideo_v3', 4],
-    ] as const) {
-        await toolLink(page, tab).click()
-        await page.locator('#upscale-video').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
-        await page.getByRole('button', { name: `Запустить upscale ×${scale}` }).click()
-        await expectRealOutput(page, 'upscale')
-        expect(requests.at(-1)).toEqual({ mode: 'upscale_model', videoId: expect.any(String), model })
     }
 })
 

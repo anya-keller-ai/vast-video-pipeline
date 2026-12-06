@@ -32,12 +32,6 @@ from ..context_loop import (
     canonical_frame_count,
     inspect_context_loop_readiness,
 )
-from ..flashvsr import (
-    FLASHVSR_SAVE_NODE_ID,
-    build_flashvsr_prompt,
-    flashvsr_bundle_id,
-    parse_flashvsr_progress,
-)
 from ..frame_interpolation import (
     INTERPOLATION_BUNDLE_ID,
     INTERPOLATION_SAVE_NODE_ID,
@@ -77,19 +71,10 @@ from ..relayvsr import (
     build_relayvsr_prompt,
     relayvsr_bundle_id,
 )
-from ..seedvr2 import build_seedvr2_prompt
-from ..upscale_model import (
-    UPSCALE_MODEL_SAVE_NODE_ID,
-    build_upscale_model_prompt,
-    upscale_model_spec,
-)
 
 JobMode = Literal[
     "context_loop",
-    "upscale",
     "pika",
-    "flashvsr",
-    "upscale_model",
     "interpolate",
     "open_h3",
     "relayvsr",
@@ -123,8 +108,6 @@ class WorkbenchJob:
     current_node: str | None = None
     progress_percent: int | None = None
     progress_label: str | None = None
-    source_frames: int | None = None
-    log_cursor: str = ""
     result: ComfyVideoResult | None = None
     error: str | None = None
     monitor_task: asyncio.Task[None] | None = None
@@ -596,35 +579,6 @@ class JobManager:
             self._cleanup_inputs({video.id}, [])
             raise
 
-    async def start_upscale_model(
-        self, video_id: str, model_key: str
-    ) -> dict[str, object]:
-        async with self._submit_lock:
-            return await self._start_upscale_model(video_id, model_key)
-
-    async def _start_upscale_model(
-        self, video_id: str, model_key: str
-    ) -> dict[str, object]:
-        try:
-            spec = upscale_model_spec(model_key)
-        except ValueError as error:
-            raise JobRequestError(str(error)) from error
-        await self._require_ready(spec.bundle_id)
-        await self._require_gpu_idle()
-        video = self._get_uploaded_file(video_id, "video")
-        job_id = uuid.uuid4().hex
-        try:
-            try:
-                workflow = build_upscale_model_prompt(job_id, video.filename, model_key)
-            except ValueError as error:
-                raise JobRequestError(str(error)) from error
-            return await self._submit(
-                job_id, "upscale_model", workflow, {video.id}, [], spec.bundle_id
-            )
-        except Exception:
-            self._cleanup_inputs({video.id}, [])
-            raise
-
     async def start_relayvsr(self, video_id: str, scale: int) -> dict[str, object]:
         async with self._submit_lock:
             return await self._start_relayvsr(video_id, scale)
@@ -647,90 +601,6 @@ class JobManager:
                 raise JobRequestError(str(error)) from error
             return await self._submit(
                 job_id, "relayvsr", workflow, {video.id}, [], bundle_id
-            )
-        except Exception:
-            self._cleanup_inputs({video.id}, [])
-            raise
-
-    async def start_flashvsr(
-        self, video_id: str, variant: str, scale: int
-    ) -> dict[str, object]:
-        async with self._submit_lock:
-            return await self._start_flashvsr(video_id, variant, scale)
-
-    async def _start_flashvsr(
-        self, video_id: str, variant: str, scale: int
-    ) -> dict[str, object]:
-        try:
-            bundle_id = flashvsr_bundle_id(variant)
-        except ValueError as error:
-            raise JobRequestError(str(error)) from error
-        await self._require_ready(bundle_id)
-        await self._require_gpu_idle()
-        video = self._get_uploaded_file(video_id, "video")
-        job_id = uuid.uuid4().hex
-        try:
-            metadata = await probe_video(video.path)
-            try:
-                workflow = build_flashvsr_prompt(
-                    job_id, video.filename, variant, scale, secrets.randbits(32)
-                )
-            except ValueError as error:
-                raise JobRequestError(str(error)) from error
-            log_cursor = await self._latest_log_timestamp()
-            result = await self._submit(
-                job_id, "flashvsr", workflow, {video.id}, [], bundle_id
-            )
-            job = self._jobs[job_id]
-            job.source_frames = round(metadata.duration_seconds * metadata.frame_rate)
-            job.log_cursor = log_cursor
-            return result
-        except Exception:
-            self._cleanup_inputs({video.id}, [])
-            raise
-
-    async def start_upscale(
-        self,
-        video_id: str,
-        scale: int,
-        model_key: str = "7b_sharp",
-        batch_size: int = 1,
-        temporal_overlap: int = 0,
-    ) -> dict[str, object]:
-        async with self._submit_lock:
-            return await self._start_upscale(
-                video_id, scale, model_key, batch_size, temporal_overlap
-            )
-
-    async def _start_upscale(
-        self,
-        video_id: str,
-        scale: int,
-        model_key: str,
-        batch_size: int,
-        temporal_overlap: int,
-    ) -> dict[str, object]:
-        bundle_id = "seedvr2_upscale"
-        await self._require_ready(bundle_id)
-        await self._require_gpu_idle()
-        video = self._get_uploaded_file(video_id, "video")
-        job_id = uuid.uuid4().hex
-        try:
-            metadata = await probe_video(video.path)
-            try:
-                workflow = build_seedvr2_prompt(
-                    job_id,
-                    video.filename,
-                    scale,
-                    metadata.short_edge,
-                    model_key=model_key,
-                    batch_size=batch_size,
-                    temporal_overlap=temporal_overlap,
-                )
-            except ValueError as error:
-                raise JobRequestError(str(error)) from error
-            return await self._submit(
-                job_id, "upscale", workflow, {video.id}, [], bundle_id
             )
         except Exception:
             self._cleanup_inputs({video.id}, [])
@@ -886,7 +756,6 @@ class JobManager:
                 await self._refresh_history(job)
                 if job.status in TERMINAL_STATUSES:
                     break
-                await self._refresh_flashvsr_progress(job)
                 if message is not None and message.type in {
                     WSMsgType.CLOSE,
                     WSMsgType.CLOSED,
@@ -967,31 +836,6 @@ class JobManager:
             job.progress_percent = None
             job.progress_label = None
 
-    async def _latest_log_timestamp(self) -> str:
-        try:
-            entries = await self._comfy.log_entries()
-        except ComfyUIError:
-            return ""
-        return max((entry.timestamp for entry in entries), default="")
-
-    async def _refresh_flashvsr_progress(self, job: WorkbenchJob) -> None:
-        if job.mode != "flashvsr" or job.execution_finished or job.cancel_requested:
-            return
-        try:
-            entries = await self._comfy.log_entries()
-        except ComfyUIError:
-            return
-        messages = [
-            entry.message for entry in entries if entry.timestamp > job.log_cursor
-        ]
-        progress = parse_flashvsr_progress(messages, job.source_frames)
-        if progress is None:
-            return
-        job.status = "running"
-        job.current_message = progress.label
-        job.progress_percent = progress.percent
-        job.progress_label = "Прогресс FlashVSR+ по логу ComfyUI"
-
     async def _refresh_history(self, job: WorkbenchJob) -> None:
         if job.prompt_id is None or job.cancel_requested:
             return
@@ -1044,11 +888,9 @@ class JobManager:
         else:
             output_node_id = {
                 "pika": PIKA_SAVE_NODE_ID,
-                "flashvsr": FLASHVSR_SAVE_NODE_ID,
                 "relayvsr": RELAYVSR_SAVE_NODE_ID,
-                "upscale_model": UPSCALE_MODEL_SAVE_NODE_ID,
                 "interpolate": INTERPOLATION_SAVE_NODE_ID,
-            }.get(job.mode, "7")
+            }[job.mode]
             result = extract_video_result(history, job.prompt_id, output_node_id)
         if result is None:
             return
@@ -1512,15 +1354,7 @@ def _node_label(mode: JobMode, node_id: str) -> str:
             RELAYVSR_SAVE_NODE_ID: "Сохраняю MP4.",
         }
     else:
-        labels = {
-            "1": "Читаю исходное видео.",
-            "2": "Подготавливаю кадры и аудио.",
-            "3": "Загружаю SeedVR2 Sharp 7B.",
-            "4": "Загружаю SeedVR2 VAE.",
-            "5": "Обрабатываю кадры SeedVR2.",
-            "6": "Собираю видео и сохраняю аудио.",
-            "7": "Сохраняю MP4.",
-        }
+        labels = {}
     return labels.get(node_id, f"Выполняю ComfyUI node {node_id}.")
 
 

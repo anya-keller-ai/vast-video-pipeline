@@ -347,13 +347,13 @@ class JobCancelTests(unittest.IsolatedAsyncioTestCase):
         job_id = "a" * 32
         manager._jobs[job_id] = WorkbenchJob(  # pyright: ignore[reportPrivateUsage]
             id=job_id,
-            mode="upscale",
+            mode="relayvsr",
             prompt={},
             output_filename="x.mp4",
             current_message="",
             input_ids=set(),
             derived_paths=[],
-            model_bundle_id="seedvr2_upscale",
+            model_bundle_id="relayvsr_x2",
             prompt_id=prompt_id,
         )
         return job_id

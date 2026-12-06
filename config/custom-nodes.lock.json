@@ -17,20 +17,6 @@
       ]
     },
     {
-      "id": "flashvsr_plus",
-      "repository": "https://github.com/kkget/ComfyUI-FlashVSR_Plus",
-      "commit": "23fef7c3bf",
-      "license": "Apache-2.0",
-      "provides": [
-        "FlashVSRPlusLoader",
-        "FlashVSRPlusVideoUpscale"
-      ],
-      "required_by": [
-        "flashvsr_plus_turbo",
-        "flashvsr_plus_base"
-      ]
-    },
-    {
       "id": "was_node_suite",
       "repository": "https://github.com/WASasquatch/was-node-suite-comfyui",
       "commit": "44aec45c569849f6cb0415e143ecbdc4a19b16ec",

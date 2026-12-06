@@ -10,13 +10,7 @@ from .client import (
     ComfyVideoResult as ComfyVideoResult,
 )
 from .client import (
-    LogEntry as LogEntry,
-)
-from .client import (
     as_string_mapping as as_string_mapping,
-)
-from .client import (
-    parse_log_entries as parse_log_entries,
 )
 from .client import (
     stringify_error as stringify_error,
@@ -45,9 +39,7 @@ __all__ = [
     "ComfyVideoResult",
     "integrity_headers",
     "JsonValue",
-    "LogEntry",
     "node",
-    "parse_log_entries",
     "stringify_error",
     "WorkflowNode",
 ]

@@ -5,7 +5,6 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from typing import cast
 
 from ..config import PROJECT_ROOT, Settings
 from .registry import check_model, load_model_registry, load_model_specs
@@ -207,13 +206,8 @@ class ModelManifestTests(unittest.TestCase):
                 "h3_base",
                 "relayvsr_x2",
                 "relayvsr_x4",
-                "seedvr2_upscale",
                 "pika_h3_flex_ref2va",
                 "pika_h3_flex_ref2va_pruned",
-                "flashvsr_plus_turbo",
-                "flashvsr_plus_base",
-                "realesrgan_x2plus",
-                "realesrgan_animevideo_v3",
                 "frame_interpolation",
                 "context_loop_masked_video_inpaint",
                 "context_loop_ref2v_masked_video_inpaint",
@@ -229,16 +223,6 @@ class ModelManifestTests(unittest.TestCase):
             )
         )
         self.assertTrue(bundles_by_id["h3_base"].execution_enabled)
-        self.assertTrue(bundles_by_id["seedvr2_upscale"].execution_enabled)
-        self.assertEqual(
-            set(bundles_by_id["seedvr2_upscale"].asset_ids),
-            {
-                "seedvr2_3b_fp8",
-                "seedvr2_7b_mixed_fp8",
-                "seedvr2_sharp_7b_mixed_fp8",
-                "seedvr2_vae_fp16",
-            },
-        )
         pika = bundles_by_id["pika_h3_flex_ref2va"]
         self.assertTrue(pika.execution_enabled)
         self.assertEqual(
@@ -279,37 +263,6 @@ class ModelManifestTests(unittest.TestCase):
             diffusion.sha256,
             "9eef934046a0671bc8a5daf87100705e1478419c574cfde70c50fbe6885f76a9",
         )
-
-    def test_saved_generation_workflows_use_unpruned_checkpoint_and_offload(
-        self,
-    ) -> None:
-        project_root = PROJECT_ROOT
-        workflow_names = (
-            "01-text-to-video-24gb.json",
-            "02-text-to-video-1344-q4-tiled.json",
-            "02-text-to-video-1344-q4-8step-staged.json",
-        )
-        expected_model = "minimax_h3_ref2va_int8_convrot.safetensors"
-
-        for workflow_name in workflow_names:
-            with self.subTest(workflow=workflow_name):
-                workflow_path = project_root / "workflows" / workflow_name
-                workflow = cast(
-                    dict[str, object],
-                    json.loads(workflow_path.read_text(encoding="utf-8")),
-                )
-                nodes = cast(list[object], workflow["nodes"])
-                loader = next(
-                    cast(dict[str, object], node)
-                    for node in nodes
-                    if isinstance(node, dict)
-                    and cast(dict[str, object], node).get("type")
-                    == "UNETLoaderDisTorch2MultiGPU"
-                )
-                widgets = cast(list[object], loader["widgets_values"])
-
-                self.assertEqual(widgets[0], expected_model)
-                self.assertIn("cuda:0,13gb;cpu,*", widgets)
 
     def test_rejects_duplicate_model_ids(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

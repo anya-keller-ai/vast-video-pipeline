@@ -24,7 +24,7 @@ MAX_RELEASE_BYTES = 1024 * 1024 * 1024
 RELEASE_ID_PATTERN = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$")
 DEFAULT_QUEUE_URL = "http://127.0.0.1:8188/queue"
 ALLOWED_ROOT_DIRS = frozenset(
-    {"comfy_nodes", "config", "postprocess", "scripts", "vast", "web", "workflows"}
+    {"comfy_nodes", "config", "scripts", "vast", "web", "workflows"}
 )
 ALLOWED_ROOT_FILES = frozenset(
     {".dockerignore", ".gitignore", "Dockerfile", "pyproject.toml"}

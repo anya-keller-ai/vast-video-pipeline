@@ -60,15 +60,15 @@ test('opens model tabs, Context Loop and H3 Regenerate without downloading on lo
     await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByText('Демо-режим', { exact: true })).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Инструменты' })
-    await expect(nav.getByRole('link')).toHaveCount(10)
-    for (const removed of ['MiniMax H3', 'MiniMax H3 Turbo', 'MiniMax H3 Fast', 'Дорисовка по маске', 'NVIDIA Regenerate 2K', 'HY-OmniWeaving']) {
+    await expect(nav.getByRole('link')).toHaveCount(5)
+    for (const removed of ['MiniMax H3', 'MiniMax H3 Turbo', 'MiniMax H3 Fast', 'Дорисовка по маске', 'NVIDIA Regenerate 2K', 'HY-OmniWeaving', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3']) {
         await expect(nav.getByRole('link', { name: removed, exact: true })).toHaveCount(0)
     }
     await expect(toolLink(page, 'Pika H3 Flex')).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('button', { name: 'Загрузка доступна только в реальном режиме' })).toBeDisabled()
 
     const initialBundleRequestCount = bundleRequests.length
-    for (const family of ['Pika H3 Flex', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RelayVSR', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3', 'Повышение FPS', 'Context Loop', 'H3 Regenerate']) {
+    for (const family of ['Pika H3 Flex', 'RelayVSR', 'Повышение FPS', 'Context Loop', 'H3 Regenerate']) {
         await toolLink(page, family).click()
         await expect(page.getByRole('heading', { name: family, exact: true, level: 1 })).toBeVisible()
         await expect(toolLink(page, family)).toHaveAttribute('aria-current', 'page')
@@ -190,17 +190,6 @@ test('cancels a running mock generation and keeps the elapsed time', async ({ pa
     expect(await timer.innerText()).toBe(frozen)
 })
 
-test('FlashVSR+ tabs have their own heading and no SeedVR2 controls', async ({ page }) => {
-    await page.goto('/')
-    for (const name of ['FlashVSR+ Turbo', 'FlashVSR+ Base']) {
-        await toolLink(page, name).click()
-        await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
-        await expect(page.locator('#seedvr-model')).toHaveCount(0)
-        await expect(page.locator('#seedvr-batch')).toHaveCount(0)
-        await expect(page.getByRole('radio', { name: '×2 2 раза', exact: true })).toBeVisible()
-    }
-})
-
 test('RelayVSR offers x2 and x4 and shows the bundle of the chosen scale', async ({ page }) => {
     await page.goto('/')
     await toolLink(page, 'RelayVSR').click()
@@ -210,18 +199,6 @@ test('RelayVSR offers x2 and x4 and shows the bundle of the chosen scale', async
     await page.getByRole('radio', { name: '×4 4 раза', exact: true }).check()
     await expect(page.getByRole('region', { name: 'Комплект RelayVSR ×4' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Запустить upscale ×4' })).toBeDisabled()
-    await expect(page.locator('#seedvr-model')).toHaveCount(0)
-})
-
-test('model upscale tabs show a fixed scale instead of the scale choice', async ({ page }) => {
-    await page.goto('/')
-    for (const [name, scale] of [['RealESRGAN x2plus', 2], ['RealESRGAN AnimeVideo-v3', 4]] as const) {
-        await toolLink(page, name).click()
-        await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
-        await expect(page.getByText(`Масштаб этой модели фиксирован: ×${scale}.`)).toBeVisible()
-        await expect(page.getByRole('radio', { name: '×2 2 раза', exact: true })).toHaveCount(0)
-        await expect(page.locator('#seedvr-model')).toHaveCount(0)
-    }
 })
 
 test('frame interpolation tab offers models and multipliers instead of a scale', async ({ page }) => {
@@ -231,7 +208,6 @@ test('frame interpolation tab offers models and multipliers instead of a scale',
     await expect(page.locator('#interpolation-model option')).toHaveText(['RIFE 4.26', 'RIFE 4.25', 'FILM'])
     await expect(page.locator('#interpolation-multiplier option')).toHaveCount(2)
     await expect(page.getByRole('radio', { name: '×2 2 раза', exact: true })).toHaveCount(0)
-    await expect(page.locator('#seedvr-model')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Повысить FPS ×2' })).toBeDisabled()
     await page.locator('#interpolation-multiplier').selectOption('3')
     await expect(page.getByRole('button', { name: 'Повысить FPS ×3' })).toBeVisible()
@@ -279,8 +255,8 @@ test('creates a playable generation demo and provides a download', async ({ page
 
 test('upscales an uploaded video in mock mode and downloads the WebM', async ({ page }) => {
     await page.goto('/')
-    await toolLink(page, 'SeedVR2').click()
-    await expect(page.getByRole('heading', { name: 'SeedVR2', exact: true, level: 1 })).toBeVisible()
+    await toolLink(page, 'RelayVSR').click()
+    await expect(page.getByRole('heading', { name: 'RelayVSR', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Запустить upscale ×2' })).toBeDisabled()
     await expect(page.getByText('Выбери исходное видео.')).toBeVisible()
 

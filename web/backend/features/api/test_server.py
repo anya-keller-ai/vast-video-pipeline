@@ -182,7 +182,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         bundle_data = cast(dict[str, object], payload)
         self.assertEqual(bundle_data["activeDownloadBundleId"], None)
         bundles = cast(list[object], bundle_data["bundles"])
-        self.assertEqual(len(bundles), 16)
+        self.assertEqual(len(bundles), 11)
 
     async def test_model_download_requires_explicit_endpoint_action(self) -> None:
         manager = self.client.app[MODEL_BUNDLES_KEY]
@@ -369,7 +369,9 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         for body in (
             {"mode": "unknown"},
             {"mode": "pika", "prompt": "scene", "referenceImageIds": [42]},
-            {"mode": "upscale", "videoId": "one", "scale": True},
+            {"mode": "upscale", "videoId": "one", "scale": 2},
+            {"mode": "flashvsr", "videoId": "one", "variant": "turbo", "scale": 2},
+            {"mode": "upscale_model", "videoId": "one", "model": "realesrgan_x2plus"},
         ):
             response = await self.client.post("/api/jobs", json=body)
             self.assertEqual(response.status, 400)

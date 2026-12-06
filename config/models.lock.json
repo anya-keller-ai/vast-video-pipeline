@@ -69,58 +69,6 @@
             "loader": "comfyui-lora"
         },
         {
-            "id": "seedvr2_3b_fp8",
-            "repository": "numz/SeedVR2_comfyUI",
-            "source": "seedvr2_ema_3b_fp8_e4m3fn.safetensors",
-            "target": "SEEDVR2/seedvr2_ema_3b_fp8_e4m3fn.safetensors",
-            "bytes": 3391544696,
-            "sha256": "3bf1e43ebedd570e7e7a0b1b60d6a02e105978f505c8128a241cde99a8240cff",
-            "required": true,
-            "license_review": "Проверить условия model card перед коммерческим использованием.",
-            "revision": "09ced71023636e9bc8cdf9cdecfb2625d1e691e8",
-            "format": "safetensors-fp8-mixed",
-            "loader": "comfyui-seedvr2-dit"
-        },
-        {
-            "id": "seedvr2_7b_mixed_fp8",
-            "repository": "AInVFX/SeedVR2_comfyUI",
-            "source": "seedvr2_ema_7b_fp8_e4m3fn_mixed_block35_fp16.safetensors",
-            "target": "SEEDVR2/seedvr2_ema_7b_fp8_e4m3fn_mixed_block35_fp16.safetensors",
-            "bytes": 8466296338,
-            "sha256": "3d68b5ec0b295ae28092e355c8cad870edd00b817b26587d0cb8f9dd2df19bb2",
-            "required": true,
-            "license_review": "Проверить условия model card перед коммерческим использованием.",
-            "revision": "ac66d6d98fa49975d893b58c55bff7677191c862",
-            "format": "safetensors-fp8-mixed",
-            "loader": "comfyui-seedvr2-dit"
-        },
-        {
-            "id": "seedvr2_sharp_7b_mixed_fp8",
-            "repository": "AInVFX/SeedVR2_comfyUI",
-            "source": "seedvr2_ema_7b_sharp_fp8_e4m3fn_mixed_block35_fp16.safetensors",
-            "target": "SEEDVR2/seedvr2_ema_7b_sharp_fp8_e4m3fn_mixed_block35_fp16.safetensors",
-            "bytes": 8466296338,
-            "sha256": "0d2c5b8be0fda94351149c5115da26aef4f4932a7a2a928c6f184dda9186e0be",
-            "required": true,
-            "license_review": "Проверить условия model card перед коммерческим использованием.",
-            "revision": "ac66d6d98fa49975d893b58c55bff7677191c862",
-            "format": "safetensors-fp8-mixed",
-            "loader": "comfyui-seedvr2-dit"
-        },
-        {
-            "id": "seedvr2_vae_fp16",
-            "repository": "numz/SeedVR2_comfyUI",
-            "source": "ema_vae_fp16.safetensors",
-            "target": "SEEDVR2/ema_vae_fp16.safetensors",
-            "bytes": 501324814,
-            "sha256": "20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1",
-            "required": true,
-            "license_review": "Проверить условия model card перед коммерческим использованием.",
-            "revision": "09ced71023636e9bc8cdf9cdecfb2625d1e691e8",
-            "format": "safetensors-fp16",
-            "loader": "comfyui-seedvr2-vae"
-        },
-        {
             "id": "pika_h3_flex_ref2va_lora",
             "repository": "Pika-Labs/Pika-H3-Flex",
             "revision": "3ff166447d5edb1406107ab8370c42000ce173e4",
@@ -132,99 +80,6 @@
             "license_review": "MiniMax H3 Community License Agreement; проверить условия перед коммерческим использованием.",
             "format": "safetensors-bf16-lora",
             "loader": "comfyui-lora"
-        },
-        {
-            "id": "flashvsr_plus_turbo_dit",
-            "repository": "ruchangyao/FlashVSR_plus",
-            "source": "turbo/dit.safetensors",
-            "target": "FlashVSR_Plus/turbo/dit.safetensors",
-            "bytes": 5676070392,
-            "sha256": "7862b92178176fa3aebc34c6c071daca6b56ab1dddb8e7ff9a01c47f5226ec8b",
-            "required": true,
-            "license_review": "Лицензия весов и кода FlashVSR+: Apache-2.0 (model card ruchangyao/FlashVSR_plus; базовая модель Wan2.1).",
-            "revision": "46b79520946ac67dec94d1566490690953c7debc",
-            "format": "safetensors-bf16",
-            "loader": "flashvsr-plus-dit"
-        },
-        {
-            "id": "flashvsr_plus_turbo_lq_proj",
-            "repository": "ruchangyao/FlashVSR_plus",
-            "source": "turbo/lq_proj_in.safetensors",
-            "target": "FlashVSR_Plus/turbo/lq_proj_in.safetensors",
-            "bytes": 1151384272,
-            "sha256": "e77b378ae12342eefbb58f924256f362a151b93ce73dd32808fcdaca9c051496",
-            "required": true,
-            "license_review": "Лицензия весов и кода FlashVSR+: Apache-2.0 (model card ruchangyao/FlashVSR_plus; базовая модель Wan2.1).",
-            "revision": "46b79520946ac67dec94d1566490690953c7debc",
-            "format": "safetensors-bf16",
-            "loader": "flashvsr-plus-lq-proj"
-        },
-        {
-            "id": "flashvsr_plus_base_dit",
-            "repository": "ruchangyao/FlashVSR_plus",
-            "source": "base/dit.safetensors",
-            "target": "FlashVSR_Plus/base/dit.safetensors",
-            "bytes": 5676070392,
-            "sha256": "58d64c1f1b3a559bafb69bb014f3ab2745e800c89435afdc154966eb96bc7459",
-            "required": true,
-            "license_review": "Лицензия весов и кода FlashVSR+: Apache-2.0 (model card ruchangyao/FlashVSR_plus; базовая модель Wan2.1).",
-            "revision": "46b79520946ac67dec94d1566490690953c7debc",
-            "format": "safetensors-bf16",
-            "loader": "flashvsr-plus-dit"
-        },
-        {
-            "id": "flashvsr_plus_base_lq_proj",
-            "repository": "ruchangyao/FlashVSR_plus",
-            "source": "base/lq_proj_in.safetensors",
-            "target": "FlashVSR_Plus/base/lq_proj_in.safetensors",
-            "bytes": 1151384272,
-            "sha256": "a1fe997f19060171db8dd4d58c30debc78ddfcc357b63481798792a38a356d8d",
-            "required": true,
-            "license_review": "Лицензия весов и кода FlashVSR+: Apache-2.0 (model card ruchangyao/FlashVSR_plus; базовая модель Wan2.1).",
-            "revision": "46b79520946ac67dec94d1566490690953c7debc",
-            "format": "safetensors-bf16",
-            "loader": "flashvsr-plus-lq-proj"
-        },
-        {
-            "id": "flashvsr_plus_tc_decoder",
-            "repository": "ruchangyao/FlashVSR_plus",
-            "source": "TCDecoder.ckpt",
-            "target": "FlashVSR_Plus/TCDecoder.ckpt",
-            "bytes": 189018333,
-            "sha256": "e224bdcf2f52745cbf4d393ff5374c2ba09e90285d5d19062d2bf63b915b6161",
-            "required": true,
-            "license_review": "Лицензия весов и кода FlashVSR+: Apache-2.0 (model card ruchangyao/FlashVSR_plus; базовая модель Wan2.1).",
-            "revision": "46b79520946ac67dec94d1566490690953c7debc",
-            "format": "ckpt",
-            "loader": "flashvsr-plus-decoder"
-        },
-        {
-            "id": "realesrgan_x2plus",
-            "repository": "xinntao/Real-ESRGAN",
-            "source": "RealESRGAN_x2plus.pth",
-            "target": "upscale_models/RealESRGAN_x2plus.pth",
-            "bytes": 67061725,
-            "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
-            "required": true,
-            "license_review": "Лицензия Real-ESRGAN: BSD-3-Clause.",
-            "revision": "v0.2.1",
-            "format": "pytorch-pth",
-            "loader": "comfyui-upscale-model",
-            "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth"
-        },
-        {
-            "id": "realesrgan_animevideo_v3",
-            "repository": "xinntao/Real-ESRGAN",
-            "source": "realesr-animevideov3.pth",
-            "target": "upscale_models/realesr-animevideov3.pth",
-            "bytes": 2504012,
-            "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d",
-            "required": true,
-            "license_review": "Лицензия Real-ESRGAN: BSD-3-Clause.",
-            "revision": "v0.2.5.0",
-            "format": "pytorch-pth",
-            "loader": "comfyui-upscale-model",
-            "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth"
         },
         {
             "id": "interp_film_net_fp16",
@@ -477,21 +332,6 @@
             ]
         },
         {
-            "id": "seedvr2_upscale",
-            "title": "SeedVR2 · 3B / 7B / 7B Sharp",
-            "assets": [
-                "seedvr2_3b_fp8",
-                "seedvr2_7b_mixed_fp8",
-                "seedvr2_sharp_7b_mixed_fp8",
-                "seedvr2_vae_fp16"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "seedvr2_x2",
-                "seedvr2_x4"
-            ]
-        },
-        {
             "id": "pika_h3_flex_ref2va",
             "title": "Pika H3 Flex · Ref2VA",
             "assets": [
@@ -522,74 +362,6 @@
                 "pika_h3_flex_ref2va"
             ],
             "execution_enabled": true
-        },
-        {
-            "id": "flashvsr_plus_turbo",
-            "title": "FlashVSR+ Turbo",
-            "assets": [
-                "flashvsr_plus_turbo_dit",
-                "flashvsr_plus_turbo_lq_proj",
-                "flashvsr_plus_tc_decoder"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "flashvsr_plus_turbo"
-            ],
-            "execution_enabled": true,
-            "required_nodes": [
-                "FlashVSRPlusLoader",
-                "FlashVSRPlusVideoUpscale"
-            ]
-        },
-        {
-            "id": "flashvsr_plus_base",
-            "title": "FlashVSR+ Base",
-            "assets": [
-                "flashvsr_plus_base_dit",
-                "flashvsr_plus_base_lq_proj",
-                "flashvsr_plus_tc_decoder"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "flashvsr_plus_base"
-            ],
-            "execution_enabled": true,
-            "required_nodes": [
-                "FlashVSRPlusLoader",
-                "FlashVSRPlusVideoUpscale"
-            ]
-        },
-        {
-            "id": "realesrgan_x2plus",
-            "title": "RealESRGAN x2plus",
-            "assets": [
-                "realesrgan_x2plus"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "realesrgan_x2plus"
-            ],
-            "execution_enabled": true,
-            "required_nodes": [
-                "UpscaleModelLoader",
-                "ImageUpscaleWithModel"
-            ]
-        },
-        {
-            "id": "realesrgan_animevideo_v3",
-            "title": "RealESRGAN AnimeVideo-v3",
-            "assets": [
-                "realesrgan_animevideo_v3"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "realesrgan_animevideo_v3"
-            ],
-            "execution_enabled": true,
-            "required_nodes": [
-                "UpscaleModelLoader",
-                "ImageUpscaleWithModel"
-            ]
         },
         {
             "id": "frame_interpolation",

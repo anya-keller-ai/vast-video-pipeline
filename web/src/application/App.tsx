@@ -16,7 +16,7 @@ function App() {
     const upscaleTool = createMemo<UpscaleToolId>((previous) => {
         const current = activeTool()
         return isUpscaleTool(current) ? current : previous
-    }, 'seedvr2')
+    }, 'relayvsr')
 
     const syncWithHash = () => {
         const next = toolFromHash(window.location.hash)

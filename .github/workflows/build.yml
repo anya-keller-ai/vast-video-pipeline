@@ -34,8 +34,7 @@ jobs:
 
             - name: Install Python check tools
               run: |
-                  python -m pip install --disable-pip-version-check --no-cache-dir ruff==0.16.8 pytest==8.4.2 mypy==1.17.1
-                  python -m pip install --disable-pip-version-check --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+                  python -m pip install --disable-pip-version-check --no-cache-dir ruff==0.16.8 pytest==8.4.2
 
             - name: Install shell check tools
               run: |
@@ -47,16 +46,12 @@ jobs:
                   python -m json.tool config/components.lock.json >/dev/null
                   python -m json.tool config/models.lock.json >/dev/null
                   python -m json.tool config/presets.json >/dev/null
-                  python -m json.tool workflows/01-text-to-video-24gb.json >/dev/null
-                  python -m json.tool workflows/flowdenoise-raft-example.json >/dev/null
-                  python -m json.tool workflows/seedvr2-sharp-video-example.json >/dev/null
-                  python -m compileall -q postprocess
+                  python -m compileall -q comfy_nodes
 
             - name: Lint and test Python
               run: |
-                  ruff check postprocess tests
-                  ruff format --check postprocess tests
-                  mypy --strict postprocess
+                  ruff check comfy_nodes tests
+                  ruff format --check comfy_nodes tests
                   pytest
 
             - name: Check shell scripts

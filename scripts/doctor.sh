@@ -48,7 +48,6 @@ require_command() {
 
 require_command python
 require_command ffmpeg
-require_command vspipe
 require_command sha256sum
 
 if [[ ! -f "$comfyui_root/main.py" ]]; then
@@ -61,8 +60,6 @@ for node in \
 	ComfyUI-MultiGPU \
 	ComfyUI-KJNodes \
 	ComfyUI-MiniMax-H3-Turbo \
-	ComfyUI-FlowDenoise \
-	ComfyUI-SeedVR2_VideoUpscaler \
 	ComfyUI-VideoHelperSuite; do
 	if [[ ! -d "$comfyui_root/custom_nodes/$node" ]]; then
 		echo "ERROR: missing custom node: $node" >&2

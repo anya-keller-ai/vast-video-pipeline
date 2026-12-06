@@ -1,21 +1,14 @@
 import { For, Show, createSignal } from 'solid-js'
 import { validateVideoFile } from '../../platform/media'
-import { FilePicker, FormSection, RadioCards, RunBar, SelectedMedia, ToolPage } from '../../platform/ui'
+import { FilePicker, FormSection, RunBar, SelectedMedia, ToolPage } from '../../platform/ui'
 import { ResultPanel, createJobRunner } from '../jobs'
 import { ModelsCard } from '../models'
 import type { ModelBundleController } from '../models'
 import { UPSCALE_ENGINES, engineBundleId, upscaleToolById } from './tools'
 import type { UpscaleEngine, UpscaleToolId } from './tools'
 import { runUpscaleJob } from './upscale-api'
-import type { FrameMultiplier, InterpolationModel, ScaleFactor, SeedVrModel, UpscaleJobRequest } from './upscale-api'
+import type { FrameMultiplier, InterpolationModel, ScaleFactor, UpscaleJobRequest } from './upscale-api'
 
-const SEEDVR_MODELS: readonly { value: SeedVrModel; title: string; description: string }[] = [
-    { value: '3b', title: '3B', description: 'Быстрее, меньше памяти' },
-    { value: '7b', title: '7B', description: 'Выше качество' },
-    { value: '7b_sharp', title: '7B Sharp', description: 'Качество и резкость' },
-]
-const SEEDVR_BATCH_SIZES = [1, 5, 9, 13] as const
-const SEEDVR_OVERLAPS = [0, 1, 2, 3, 4] as const
 const INTERPOLATION_MODELS: readonly { id: InterpolationModel; label: string }[] = [
     { id: 'rife_4_26', label: 'RIFE 4.26' },
     { id: 'rife_4_25', label: 'RIFE 4.25' },
@@ -48,21 +41,14 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
     const [video, setVideo] = createSignal<File | null>(null)
     const [videoError, setVideoError] = createSignal<string | null>(null)
     const [scale, setScale] = createSignal<ScaleFactor>(2)
-    const [seedVrModel, setSeedVrModel] = createSignal<SeedVrModel>('7b_sharp')
-    const [batch, setBatch] = createSignal(1)
-    const [overlap, setOverlap] = createSignal(0)
     const [interpolationModel, setInterpolationModel] = createSignal<InterpolationModel>('rife_4_26')
     const [multiplier, setMultiplier] = createSignal<FrameMultiplier>(2)
 
     const engine = () => UPSCALE_ENGINES[props.toolId]
     const tool = () => upscaleToolById(props.toolId)
     const busy = runner.busy
-    const effectiveScale = (): ScaleFactor => {
-        const current = engine()
-        return current.kind === 'fixed' ? current.scale : scale()
-    }
-    const bundleId = () => engineBundleId(engine(), effectiveScale())
-    const runLabel = () => engine().kind === 'interpolation' ? `Повысить FPS ×${multiplier()}` : `Запустить upscale ×${effectiveScale()}`
+    const bundleId = () => engineBundleId(engine(), scale())
+    const runLabel = () => engine().kind === 'interpolation' ? `Повысить FPS ×${multiplier()}` : `Запустить upscale ×${scale()}`
 
     const blockedReason = (): string | null => {
         if (real()) {
@@ -81,12 +67,6 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
                 return { mode: 'interpolate', model: interpolationModel(), multiplier: multiplier() }
             case 'relayvsr':
                 return { mode: 'relayvsr', scale: scale() }
-            case 'fixed':
-                return { mode: 'upscale_model', model: current.model }
-            case 'flashvsr':
-                return { mode: 'flashvsr', scale: scale(), variant: current.variant }
-            case 'seedvr2':
-                return { mode: 'upscale', scale: scale(), model: seedVrModel(), batchSize: batch(), temporalOverlap: Math.min(overlap(), batch() - 1) }
         }
     }
 
@@ -95,7 +75,7 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
         if (file === null || blockedReason() !== null || busy()) return
         const current = engine()
         if (!real()) {
-            runner.startDemo({ mode: 'upscale', referenceVideo: file, referenceImage: null, prompt: '', durationSeconds: null, scale: effectiveScale() }, `upscale-x${effectiveScale()}-demo.webm`)
+            runner.startDemo({ mode: 'upscale', referenceVideo: file, referenceImage: null, prompt: '', durationSeconds: null, scale: scale() }, `upscale-x${scale()}-demo.webm`)
             return
         }
         const request = jobRequest(current)
@@ -151,34 +131,6 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
             </FormSection>
 
             <FormSection step={2} title="Параметры">
-                <Show when={engine().kind === 'seedvr2'}>
-                    <RadioCards
-                        name="seedvr-model"
-                        legend="Модель"
-                        options={SEEDVR_MODELS}
-                        value={seedVrModel()}
-                        disabled={busy()}
-                        onChange={setSeedVrModel}
-                    />
-                    <div class="field-grid">
-                        <div class="field">
-                            <label class="field__label" for="seedvr-batch">Кадров за проход</label>
-                            <select id="seedvr-batch" class="select" value={batch()} disabled={busy()} onChange={(event) => setBatch(Number(event.currentTarget.value))}>
-                                <For each={SEEDVR_BATCH_SIZES}>
-                                    {(size) => <option value={size}>{size === 1 ? '1 · минимум памяти' : `${size} · быстрее, больше памяти`}</option>}
-                                </For>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label class="field__label" for="seedvr-overlap">Перекрытие пачек</label>
-                            <select id="seedvr-overlap" class="select" value={overlap()} disabled={busy() || batch() === 1} onChange={(event) => setOverlap(Number(event.currentTarget.value))}>
-                                <For each={SEEDVR_OVERLAPS}>{(value) => <option value={value}>{value}</option>}</For>
-                            </select>
-                        </div>
-                    </div>
-                    <p class="field__help">Размер пачки вида 4n+1. При 1 возможно мерцание; при нехватке памяти уменьши размер. Перекрытие сглаживает стыки пачек и должно быть меньше размера пачки.</p>
-                </Show>
-
                 <Show when={engine().kind === 'interpolation'}>
                     <div class="field-grid">
                         <div class="field">
@@ -197,16 +149,9 @@ export function UpscaleTool(props: { toolId: UpscaleToolId; active: boolean; kic
                     <p class="field__help">Длительность и звук сохраняются, FPS растёт: например, 24 → {24 * multiplier()}. Все кадры держатся в памяти — на очень длинных или больших видео её может не хватить.</p>
                 </Show>
 
-                <Show when={engine().kind === 'seedvr2' || engine().kind === 'flashvsr' || engine().kind === 'relayvsr'}>
-                    <ScaleChoice value={scale()} disabled={busy()} onChange={setScale} />
-                </Show>
-
                 <Show when={engine().kind === 'relayvsr'}>
+                    <ScaleChoice value={scale()} disabled={busy()} onChange={setScale} />
                     <p class="field__help">Модель держит весь клип в памяти: на очень длинных или больших видео её может не хватить — тогда обрежь видео и обработай его частями.</p>
-                </Show>
-
-                <Show when={engine().kind === 'fixed'}>
-                    <p class="field__static">Масштаб этой модели фиксирован: ×{effectiveScale()}.</p>
                 </Show>
             </FormSection>
 

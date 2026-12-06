@@ -503,13 +503,6 @@ ol {
     font-weight: 500;
 }
 
-.field__static {
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    color: var(--ink-2);
-    background: var(--surface-2);
-}
-
 .select,
 .textarea,
 .input {

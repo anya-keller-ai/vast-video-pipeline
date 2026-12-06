@@ -36,41 +36,6 @@
                     "turbo_lora": null,
                     "allocation": "cuda:0,13gb;cpu,*"
                 }
-            },
-            "flow_denoise": {
-                "window_size": 2,
-                "weight_decay": 0.7,
-                "flow_model": "raft_large",
-                "flow_iterations": 8,
-                "color_threshold": 0.04,
-                "scene_threshold": 0.06,
-                "precision": "bf16",
-                "flow_scale": 1.0,
-                "batch_size": 8,
-                "chroma_strength": 0.8,
-                "luma_strength": 0.2,
-                "color_space": "YCbCr",
-                "clamp_output": true
-            },
-            "v_bm3d": {
-                "profile": "fast",
-                "sigma": [
-                    3.0,
-                    3.0,
-                    3.0
-                ],
-                "radius": 1,
-                "matrix": 100
-            },
-            "seedvr2": {
-                "model": "seedvr2_ema_7b_sharp_fp8_e4m3fn_mixed_block35_fp16.safetensors",
-                "batch_size": 1,
-                "preserve_vram": true,
-                "encode_tiled": true,
-                "decode_tiled": true,
-                "tile_size": 768,
-                "block_swap": 0,
-                "attention": "sdpa"
             }
         }
     },

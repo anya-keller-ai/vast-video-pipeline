@@ -1,6 +1,6 @@
 # Видеомастерская
 
-SolidJS + Tailwind CSS v4 + `tailwind-variants`, светлая тема. Десять инструментов в боковой навигации с ссылками `#<id>`: «Создание» (Pika H3 Flex), «Улучшение видео» (SeedVR2, FlashVSR+ Turbo/Base, RelayVSR ×2/×4, RealESRGAN x2plus/AnimeVideo-v3, Повышение FPS) и «Перерисовка H3» (Context Loop, H3 Regenerate). Каждый инструмент: слева форма из нумерованных шагов и панель запуска с причиной блокировки, справа карточки «Модели» и «Результат». Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены вместе с режимом `mode=generation` и Turbo LoRA во фронтенде и backend и с комплектом `h3_turbo`. `ReadinessManager` (`/api/readiness/*`, запуск ComfyUI) и комплект `h3_base` остаются: их используют автозапуск, Context Loop и H3 Regenerate.
+SolidJS + Tailwind CSS v4 + `tailwind-variants`, светлая тема. Пять инструментов в боковой навигации с ссылками `#<id>`: «Создание» (Pika H3 Flex), «Улучшение видео» (RelayVSR ×2/×4, Повышение FPS) и «Перерисовка H3» (Context Loop, H3 Regenerate). Каждый инструмент: слева форма из нумерованных шагов и панель запуска с причиной блокировки, справа карточки «Модели» и «Результат». Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены вместе с режимом `mode=generation` и Turbo LoRA во фронтенде и backend и с комплектом `h3_turbo`. `ReadinessManager` (`/api/readiness/*`, запуск ComfyUI) и комплект `h3_base` остаются: их используют автозапуск, Context Loop и H3 Regenerate.
 
 ## Локальный mock
 
@@ -29,7 +29,7 @@ HTTP слушает только loopback. `/api/config` раскрывает т
 
 ## Реальные операции
 
-- Manifest содержит lock-listed assets и bundles для H3 Base, Pika H3 Flex, SeedVR2, FlashVSR+, RealESRGAN, интерполяции, двух Context Loop workflows, NVIDIA Regenerate 2K, Open-H3 IC 2K/4K и latent upscale 2K→4K. `h3_base` — служебный комплект без своей вкладки: его требуют jobs Context Loop и H3 Regenerate. Asset Turbo LoRA и узлы H3 Turbo остаются для CLI-workflows в `workflows/`. Context Loop и H3 Regenerate показывают bundle выбранного workflow/маршрута; общие файлы переиспользуются без копирования.
+- Manifest содержит lock-listed assets и bundles для H3 Base, Pika H3 Flex (полная и pruned), RelayVSR ×2/×4, интерполяции, двух Context Loop workflows, NVIDIA Regenerate 2K, Open-H3 IC 2K/4K и latent upscale 2K→4K. `h3_base` — служебный комплект без своей вкладки: его требуют jobs Context Loop и H3 Regenerate. Asset Turbo LoRA и узлы H3 Turbo пока остаются в манифесте и образе. Context Loop и H3 Regenerate показывают bundle выбранного workflow/маршрута; общие файлы переиспользуются без копирования.
 - Открытие страницы и переключение вкладок не запускают transfer. Только кнопка «Загрузить этот комплект» создаёт downloader; повторный клик не запускает параллельный процесс. Progress и active SHA verification опрашиваются только пока операция действительно активна.
 - `ready` означает точный размер и SHA-256 из manifest. Скачивание адресовано pinned repository revision и точным lock-listed paths; неизвестный формат не передаётся в loader.
 - Hugging Face Xet включён по умолчанию; `HF_XET_HIGH_PERFORMANCE=1` просит клиент эффективнее использовать доступные CPU/disk/network. Это не гарантирует скорость источника/CDN. `HF_HUB_DISABLE_XET=1` оставлен явным fallback; прогресс UI берётся из текущих байтов/CLI.
@@ -38,7 +38,6 @@ HTTP слушает только loopback. `/api/config` раскрывает т
 - ComfyUI queue проверяется перед и непосредственно перед job submission. ComfyUI system stats должны сообщить положительную free VRAM; если очередь или VRAM неизвестны, workflow блокируется. Точные минимальные пороги VRAM по всем workflow пока не закреплены, поэтому positive-free check не гарантирует отсутствия OOM.
 - Отмена завершает только собственную process group. Hugging Face Hub может сохранять partials; управляй ими через ручное удаление bundle после завершения активной операции.
 - `POST /api/jobs` с `mode=generation` больше не поддерживается (400 `Unknown job mode.`). H3 Ref2V доступен через `mode=pika`: длительность 5–15 секунд округляется вверх по H3-сетке `17*k+5` при 24 fps (до 362 кадров), reference-видео 2–15 секунд нормализуется до 24 fps с аудио.
-- SeedVR2 Sharp 7B: ×2/×4 от короткой стороны входа. Сохраняются FPS и аудио; округление до чётного числа пикселей.
 - Процент GPU относится только к текущему узлу. Загрузка модели без измерений показывает статус, не выдуманный общий процент.
 - Preview и download получают сохранённый ComfyUI MP4 через backend; поддерживаются Range-запросы.
 - Потеря связи — ошибка, не успешное завершение. Входы ещё выполняющегося job сохраняются. Закрытие браузера не отменяет ComfyUI job.
@@ -113,7 +112,7 @@ Backend направляет workflow только в loopback ComfyUI. Readines
 
 ## Статус workflow
 
-- SeedVR2 Sharp 7B остаётся backend API workflow; режима H3 Base/Turbo нет.
+- SeedVR2, FlashVSR+ и RealESRGAN удалены вместе с режимами `upscale`, `flashvsr`, `upscale_model` (400 `Unknown job mode.`); режима H3 Base/Turbo нет.
 - Pika H3 Flex (Ref2VA): база H3 плюс LoRA `pika_h3_flex_ref2va_comfy_bf16`, 6 шагов, до 9 изображений и motion-video. Текущий manifest содержит `execution_enabled: true`; это конфигурация запуска, не подтверждение качества. GPU smoke в рамках этой задачи не выполняется.
 - LTX 2.5 и Wan 2.1 VACE удалены.
 
@@ -138,7 +137,7 @@ git diff --check
 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' pnpm --dir web test:e2e
 ```
 
-Unit и mocked E2E не доказывают работу GPU. Реальные H3 Ref2V, SeedVR2 ×2/×4, медиа-проверка и download выполняются отдельно на согласованном инстансе.
+Unit и mocked E2E не доказывают работу GPU. Реальные H3 Ref2V, RelayVSR, медиа-проверка и download выполняются отдельно на согласованном инстансе.
 
 ## Проверено на новом инстансе 2026-10-06
 
@@ -150,25 +149,11 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 - Исправлен readiness progress: Hugging Face Hub 1.32 создаёт process-unique `.incomplete`; устаревший более крупный partial не должен маскировать свежий активный. Regression фиксирует большой stale и меньший active partial. Скриншот и JSON сверки UI/API лежат в `outputs/workbench-checks/2026-10-06/ui-progress-counter.png` и `.json`.
 - ComfyUI не перезапускался, публичные порты и новые инстансы не создавались. После согласованного уточнения настройки 5–15 секунд, fixed 1344×768 и Turbo LoRA реализованы локально; 52 backend tests, 18 frontend tests, 5 E2E, Ruff, basedpyright, ESLint, typecheck и build проходят. Текущий удалённый `current` всё ещё указывает на предыдущий release `20261006T181433Z-269e2987`: новая сборка не была staged/deployed, потому что SSH `root@83.233.229.248:28698` и старый local forward получили `Connection refused`. Отдельный real no-LoRA/20-step GPU output ещё не проверен. Readiness, прежние GPU/media results и локальная regression сводка лежат в ignored `outputs/workbench-checks/2026-10-06/`; smoke helper для возобновления — `h3-no-lora-smoke.mjs`. Приёмка Аней остаётся открытой; коммитов нет.
 
-## FlashVSR+ Turbo и Base
-
-- Две отдельные вкладки на узлах `kkget/ComfyUI-FlashVSR_Plus` (Apache-2.0, commit `23fef7c3bf` в `config/custom-nodes.lock.json`); граф в `web/backend/flashvsr.py` повторяет официальный `streaming_video_api.json` узла: `LoadVideo` → `FlashVSRPlusLoader` → `FlashVSRPlusVideoUpscale` → `SaveVideo`. Исходные FPS и звук сохраняются.
-- Веса `ruchangyao/FlashVSR_plus` @ `46b7952` с SHA-256 в `config/models.lock.json`: на вкладку около 6,8 ГБ (DiT 5,7 ГБ + `lq_proj_in` 1,2 ГБ) плюс общий `TCDecoder.ckpt` 0,19 ГБ. Скачиваются только кнопкой вкладки; у загрузчика `auto_download` выключен.
-- Масштаб ×2 или ×4 (множитель по каждой стороне: ×4 это примерно 16× пикселей, см. README узла); тяжёлые входы могут упереться в память.
-- Узел нужно установить на сервере (`pip install -r requirements.txt` узла); backend перед запуском проверяет наличие узлов через `/object_info`. Не проверено на GPU: работа на Blackwell (Triton компилируется при первом запуске), скорость и качество.
-
 ## RelayVSR ×2 и ×4
 
 - Один инструмент с выбором ×2/×4 на встроенных узлах ComfyUI `RelayVSRConditioning` и `VSRDecode` (с ComfyUI `2f8943324e`; образ закрепляет `8c0b9b2e`). Граф в `web/backend/features/relayvsr/` повторяет официальный шаблон `utility_relayvsr_video_x2_upscale.json`: `LoadVideo` → `GetVideoComponents` → `UNETLoader` + `VAELoader` → `RelayVSRConditioning` → `KSampler` (1 шаг, cfg 1, euler/simple) → `VSRDecode` → `CreateVideo` (FPS и звук исходника) → `SaveVideo`. API: `POST /api/jobs` с `mode=relayvsr`, `videoId`, `scale` 2 или 4.
 - Веса `Comfy-Org/RelayVSR` @ `202c35eb` (Apache-2.0, перепаковка `kopper/RelayVSR` и `lightx2v/RelayVSR_X2`): комплекты `relayvsr_x2` и `relayvsr_x4` — INT8 Wan 5,2 ГБ + Flash-декодер 128 МБ каждый. Масштаб задаётся парой файлов; смешивать ×2 и ×4 нельзя.
 - Весь клип декодируется в память: для H3-клипа ×2 это ~18 ГБ RAM. Не проверено на GPU: скорость, память и качество на RTX 4090, а также работа остальных режимов после обновления ComfyUI.
-
-## RealESRGAN x2plus и AnimeVideo-v3
-
-- Две вкладки на встроенных узлах ComfyUI (`UpscaleModelLoader` + `ImageUpscaleWithModel`), без Docker и TensorRT; граф в `web/backend/upscale_model.py`. Масштаб фиксирован моделью: x2plus ×2, AnimeVideo-v3 ×4. Исходные FPS и звук сохраняются.
-- Веса `.pth` скачиваются по прямой ссылке (`url` в `config/models.lock.json`, `curl` в `scripts/prepare-models.sh`) с обязательной проверкой размера и SHA-256: RealESRGAN_x2plus (релиз `v0.2.1`, 67 МБ), realesr-animevideov3 (релиз `v0.2.5.0`, 2,5 МБ).
-- Лицензия RealESRGAN: BSD-3-Clause. Модели без коммерческой лицензии (AnimeJaNai, SPAN 2xLiveActionV1) не используются по решению Ани.
-- Скорость значительно ниже, чем у TensorRT из таблицы `trtvideo` (та измерена на RTX 4090). Не проверено на GPU: загрузка этих `.pth` через spandrel в ComfyUI 0.36.0 и память на длинных входах: узел обрабатывает все кадры сразу.
 
 ## Аудио-референсы (Pika UI и legacy H3 API)
 
@@ -193,7 +178,7 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 
 ## Загрузка весов
 
-`scripts/prepare-models.sh` скачивает файлы Hugging Face клиентом `hf download` (с проверкой размера и SHA-256), а файлы с полем `url` в манифесте (RealESRGAN) прямым `curl`. Недокачанные файлы лежат в `<model_root>/.staging/<комплект>/`.
+`scripts/prepare-models.sh` скачивает файлы Hugging Face клиентом `hf download` (с проверкой размера и SHA-256), а файлы с полем `url` в манифесте — прямым `curl` (сейчас таких нет). Недокачанные файлы лежат в `<model_root>/.staging/<комплект>/`.
 
 ## Повышение FPS (интерполяция кадров)
 

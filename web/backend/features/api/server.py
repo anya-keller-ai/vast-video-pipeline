@@ -389,24 +389,6 @@ async def start_job(request: web.Request) -> web.Response:
                 "Interpolation requires video id, model key and integer multiplier."
             )
         result = await manager.start_interpolation(video, model_key, multiplier)
-    elif mode == "upscale_model":
-        video = payload.get("videoId")
-        model_key = payload.get("model")
-        if not isinstance(video, str) or not isinstance(model_key, str):
-            raise ValueError("Upscale model requires a video id and a model key.")
-        result = await manager.start_upscale_model(video, model_key)
-    elif mode == "flashvsr":
-        video = payload.get("videoId")
-        variant = payload.get("variant")
-        scale = payload.get("scale")
-        if (
-            not isinstance(video, str)
-            or not isinstance(variant, str)
-            or not isinstance(scale, int)
-            or isinstance(scale, bool)
-        ):
-            raise ValueError("FlashVSR+ requires video id, variant and integer scale.")
-        result = await manager.start_flashvsr(video, variant, scale)
     elif mode == "relayvsr":
         video = payload.get("videoId")
         scale = payload.get("scale")
@@ -417,30 +399,6 @@ async def start_job(request: web.Request) -> web.Response:
         ):
             raise ValueError("RelayVSR requires a video id and an integer scale.")
         result = await manager.start_relayvsr(video, scale)
-    elif mode == "upscale":
-        video = payload.get("videoId")
-        scale = payload.get("scale")
-        model_key = payload.get("model", "7b_sharp")
-        batch_size = payload.get("batchSize", 1)
-        temporal_overlap = payload.get("temporalOverlap", 0)
-        if not isinstance(model_key, str):
-            raise ValueError("SeedVR2 model must be a string.")
-        if (
-            not isinstance(batch_size, int)
-            or isinstance(batch_size, bool)
-            or not isinstance(temporal_overlap, int)
-            or isinstance(temporal_overlap, bool)
-        ):
-            raise ValueError("SeedVR2 batchSize and temporalOverlap must be integers.")
-        if (
-            not isinstance(video, str)
-            or not isinstance(scale, int)
-            or isinstance(scale, bool)
-        ):
-            raise ValueError("Upscale requires a video id and integer scale.")
-        result = await manager.start_upscale(
-            video, scale, model_key, batch_size, temporal_overlap
-        )
     else:
         raise ValueError("Unknown job mode.")
     return web.json_response(result, status=202)

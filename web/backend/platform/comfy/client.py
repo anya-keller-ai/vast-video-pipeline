@@ -92,16 +92,6 @@ class ComfyUIClient:
                 f"Не удалось получить историю ComfyUI: {error}"
             ) from error
 
-    async def log_entries(self) -> list[LogEntry]:
-        try:
-            async with self._session.get(
-                f"{self._base_url}/internal/logs/raw",
-                timeout=aiohttp.ClientTimeout(total=10),
-            ) as response:
-                return parse_log_entries(await _response_json(response))
-        except (TimeoutError, aiohttp.ClientError) as error:
-            raise ComfyUIError(f"Не удалось получить лог ComfyUI: {error}") from error
-
     async def system_stats(self) -> dict[str, object]:
         try:
             async with self._session.get(
@@ -215,28 +205,6 @@ async def _response_json(response: aiohttp.ClientResponse) -> object:
         text = await response.text()
         raise ComfyUIError(f"ComfyUI вернул не-JSON ответ: {text[:1_000]}") from error
     return payload
-
-
-@dataclass(frozen=True, slots=True)
-class LogEntry:
-    timestamp: str
-    message: str
-
-
-def parse_log_entries(payload: object) -> list[LogEntry]:
-    mapping = as_string_mapping(payload)
-    entries = mapping.get("entries") if mapping is not None else None
-    if not isinstance(entries, list):
-        return []
-    result: list[LogEntry] = []
-    for entry in cast(list[object], entries):
-        item = as_string_mapping(entry)
-        if item is None:
-            continue
-        timestamp, message = item.get("t"), item.get("m")
-        if isinstance(timestamp, str) and isinstance(message, str):
-            result.append(LogEntry(timestamp, message))
-    return result
 
 
 def as_string_mapping(value: object) -> dict[str, object] | None:
