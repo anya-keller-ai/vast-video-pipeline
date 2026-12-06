@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
-/* Light workbench theme (Huemint palette T4): peach page, white cards, one turquoise accent, semantic status colors. */
+/* Light workbench theme: light gray page, white cards, one turquoise accent, semantic status colors. */
 :root {
     color-scheme: light;
 
-    --bg: #f9dfce;
+    --bg: #f7f7f8;
     --surface: #ffffff;
-    --surface-2: #fdf0e7;
-    --surface-3: #f2d3bf;
+    --surface-2: #f3f4f6;
+    --surface-3: #e7e8eb;
     --ink: #030001;
-    --ink-2: #3b302b;
-    --muted: #6e5a50;
-    --line: #f0d6c5;
-    --line-strong: #e0c0ab;
-    --line-input: #9a8073;
+    --ink-2: #2f3237;
+    --muted: #5f646d;
+    --line: #e5e7eb;
+    --line-strong: #d1d5db;
+    --line-input: #8a9099;
 
     --accent: #047c7a;
-    /* Also the accent text color: the base accent is below 4.5:1 on the peach page. */
+    /* Also the accent text color: stronger contrast than the base accent for small text. */
     --accent-hover: #03625f;
     --accent-soft: #dcf1ee;
     --accent-line: #a7d8d3;
