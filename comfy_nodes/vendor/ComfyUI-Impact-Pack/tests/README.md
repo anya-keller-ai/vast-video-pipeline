@@ -1,0 +1,463 @@
+# Wildcard System Test Suite
+
+Comprehensive test suite for ComfyUI Impact Pack wildcard system.
+
+## Node unit tests
+
+Use Node 24 for all `tests/*.test.mjs` suites, including the VM-based seed-control,
+legacy SAM and connection-type tests. The validated runtime is Node 24.12.0;
+local Node 20.19.5 intermittently exited with SIGSEGV before assertions.
+Run from the repository root:
+
+```bash
+node --experimental-vm-modules --test tests/*.test.mjs
+```
+
+## Standalone regression tests
+
+Preview Bridge registration, cache ownership and latent-mask checks use the real
+ComfyUI environment, separately from the wildcard stubs:
+
+```bash
+PYTHONPATH=/path/to/ComfyUI:$PWD/modules python -m pytest tests/test_preview_bridge_result.py tests/test_preview_bridge_alpha.py -q
+```
+
+`tests/preview_bridge.test.mjs` loads the shipped extension with controlled API
+and native-widget bindings. It checks submission ordering, late results, native
+filenames, registration failures, reconnection, restoration races and the retained
+ImageReceiver behavior.
+Backend cases distinguish absent, cleared, partial and full latent masks across
+reuse, restoration and incoming `noise_mask` paths, with blocking enabled and
+disabled. Raw clipspace API references also cover changed input sizes, every
+restoration policy, saved clears and missing files. File registration checks
+input-directory containment, configured symlinks, traversal, working-directory
+shadows and correct preview metadata for input-root and nested files. HTTP cases
+run the real registration handlers with aiohttp's test client: input/output/temp
+paths reject escapes before reading and keep configured symlinks usable by both
+Bridges. Only unused PromptServer route/onprompt registration is substituted.
+`tests/test_preview_bridge_alpha.py` drives PreviewBridge through every three-step
+sequence of same, recomputed, changed and resized inputs and painted and cleared
+masks, for RGB and RGBA inputs with `alpha_as_mask` disabled and enabled, and lists
+the outcome where the option meets `restore_mask` and the mask editor. While the
+option is off the preview must show the transparency over a checkerboard and the
+image output must be the input, with the paint layer the editor saved laid over it. The
+picture the node shows as soon as the option is switched must be the one the next run
+writes, and there must be none where that run leaves the node's file as it is. Each case
+runs with the reference an API client keeps sending and with the one the browser
+sends after the node displays a file.
+`tests/test_e2e_preview_bridge.py` checks actual editor saves and downstream
+pixels, three unedited queues and empty-mask blocking. Its legacy SAM cases require `IMPACT_E2E_SAM_IMAGE`, SAM ViT-B and
+`vae-ft-mse-840000-ema-pruned.safetensors`; other Bridge cases need no weights.
+Only those SAM cases compute on the GPU. The other Bridge cases, the widget catalog and
+the Bridge unit tests run on the CPU; `docs/E2E_TEST_STRATEGY.md` shows how to run
+the Chrome cases side by side on servers started with `--cpu`.
+Server-restart cases additionally require `IMPACT_E2E_RESTART_COMMAND`: a command
+that restarts only the isolated test server and returns after it is ready. The
+browser tab stays open; the tests wait for the real `reconnected` event and check
+three further queues. Without the command these four cases are skipped. Never
+point this command at a shared interactive server.
+See `docs/E2E_TEST_STRATEGY.md` for the isolated-server setup.
+
+From the `tests/` directory, run `python3 -m pytest`.
+Install dependencies with `python3 -m pip install -r tests/requirements.txt`
+from the repository root. This runs configuration, populate, and strict
+encoding and LoRA wildcard source checks without starting ComfyUI. Seed regressions cover negative seeds,
+existing outputs, and shared RNG isolation during success, failure, and concurrent
+execution. The configuration keeps pytest from
+importing the extension's server-initializing `__init__.py`.
+Circular-reference tests use `pytest-timeout` to stop after five seconds.
+
+SAM mask regressions use real ComfyUI/Impact code with controlled predictions.
+Use ComfyUI's Python dependencies and set `IMPACT_COMFY_ROOT` explicitly; no
+weights, GPU or server are needed. Run separately from stubbed wildcard tests:
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_sam_masks.py tests/test_mask_to_segs.py -v
+```
+
+They check detection grouping, threshold/fallback rules, combined pixels,
+empty predictions, hint layouts, downstream masks and device cleanup.
+
+From the Impact Pack root, select the files explicitly:
+`python3 -m pytest tests/wildcards/test_config.py tests/wildcards/test_populate_regression.py tests/wildcards/test_seed_regression.py tests/wildcards/test_wildcard_encoding_strict.py tests/wildcards/test_lora_wildcard_source.py`.
+
+Both suites also run directly with `python3 tests/wildcards/test_populate_regression.py`
+and `python3 tests/wildcards/test_wildcard_encoding_strict.py`; both delegate
+to pytest with the same configuration.
+The three TXT encoding fixtures in `tests/wildcards/samples/` are included
+in the repository. The older server-dependent suites below are run separately.
+
+## Mask-to-SEGS regression tests
+
+Run separately from the stubbed wildcard tests, using a real ComfyUI installation
+on CPU without models. Use its Python environment with the Impact Pack dependencies
+and `tests/requirements.txt` installed; `IMPACT_COMFY_ROOT` points to the directory
+containing ComfyUI's `nodes.py` and `comfy/`:
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_mask_to_segs.py -v
+```
+
+Checks cover finite out-of-range values before contour quantization, bicubic
+overshoot, adjacent values at the quantization threshold, mixed ranges in every
+batch, input immutability, and existing combined behavior.
+Tutorial-derived cases also cover holes and nested regions, bbox/contour fill,
+expanded edge crops, `drop_size` boundaries, disconnected combined regions and
+the mask-list consumer's image coordinates.
+Only unused server registration is substituted, using pytest's scoped
+monkeypatch cleanup. `tests/test_e2e_mask_to_segs.py` separately executes the bicubic
+workflow in Chrome, compares preview pixels with an explicit core-node clamp,
+and checks native saved widget names/order/values in both restoration modes.
+After reload it changes the resize factor through the UI, verifies the changed
+prompt and uncached execution path, and checks new filenames, dimensions and pixels.
+See [E2E setup and commands](../docs/E2E_TEST_STRATEGY.md) for the isolated CPU
+server, Playwright/Chrome requirements, and catalog sample configuration.
+
+`tests/test_e2e_mask_tutorials.py` separately loads the original tutorial PNG/JSON
+files, checks their saved controls, exports and reloads them under both restoration
+modes. Set `IMPACT_TUTORIALS_DIR` to the `ComfyUI-extension-tutorials` checkout.
+This loading test needs no referenced media or models and performs no inference.
+Missing required environment variables fail with setup guidance; they do not
+silently skip an explicitly requested regression suite.
+
+## AnimateDiff tensor assembly
+
+Run separately from the wildcard suite, whose dependency stubs conflict with
+the real ComfyUI imports used here:
+
+```bash
+COMFYUI_ROOT=/path/to/ComfyUI python -m pytest tests/test_animatediff_assembly.py -v
+```
+
+Checks preserve tensors, pixels, dtype, frame order, hooks and tutorial node
+paths while bounding mask/latent concatenation allocations before sampling.
+Learned-model operations and HTTP registration are controlled; no model weights,
+GPU or server are required, and full AnimateDiff inference is not tested.
+
+Against an isolated server, run
+`IMPACT_TUTORIALS_DIR=/path/to/ComfyUI-extension-tutorials python tests/e2e_animatediff_tutorials.py --base-url http://127.0.0.1:18188 --artifacts /tmp/impact-animatediff-tutorials`
+for four original PNGs and native JSON export/reload in both widget restoration
+modes. Also run the catalog suite with its trusted fixtures and Full Cache setup
+from [E2E setup and artifacts](../docs/E2E_TEST_STRATEGY.md); these browser checks
+validate widget names/order/values, not inference.
+
+## SEGS lists through Decompose and Assemble
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_assemble_segs_list.py -v
+```
+
+The suite runs the nodes through ComfyUI's own list handling. A list of SEGS given to
+Decompose (SEGS list) must come back from Assemble (SEGS list) as the same list, including SEGS
+without elements, SEGS of different sizes and the same SEGS given twice. Elements that were
+edited, read, copied or filtered in between return to their own SEGS, also when the Decompose
+node has run again in the meantime, as it does after a cache dropped its result. Elements of
+none of the given headers go into one SEGS with a warning. Decompose (SEGS) and Assemble (SEGS)
+must be as they were. Dilate Mask (SEG_ELT) must run on its `seg_elt` input and change the mask
+only.
+
+## Image list batching
+
+Run the real tensor and API compatibility checks separately from the wildcard stubs:
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_image_list_batch.py -v
+```
+
+The suite bounds concatenation allocations for matching image sizes, including
+3D frames, 4D batches, mixed ranks and unequal sub-batch lengths. It checks all four
+3D/4D input pairings on CPU and available CUDA, including batch counts, pixels,
+frame order and input immutability. All four pairings also cover mismatched image
+sizes, preserving the first image's size, center cropping and Lanczos pixels from
+Main. Empty lists must block downstream execution through ComfyUI's output
+handling and recover when images arrive. Other cases cover channels, dtype
+promotion, mixed devices and existing API inputs.
+Against an isolated server, `python -m pytest tests/test_e2e_image_list_batch.py -v`
+checks displayed pixels and native Export/reload in both restoration modes, then
+edits an input and checks fresh output. Empty-list scenarios also check that an
+independent output still executes and that connecting an image restores the blocked
+preview. Server setup follows the E2E guide below.
+
+## Calls into ComfyUI's own nodes
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_core_node_calls.py -v
+```
+
+The suite calls the node classes of the ComfyUI under test the way the pack does: every
+scheduler the pack adds (`AYS`, `GITS`, `LTXV`, `OSS`), the scheduler function of
+`GITSSchedulerFuncProvider`, and the masked latent composite, also where the refiner and
+the recovery step of an SDE sampler use it.
+A core node converted to the V3 schema runs in `execute`, and the method it had before
+may be gone. Run it after updating ComfyUI.
+
+## Schedule hooks of the tiled upscaler
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_tiled_upscaler_schedule_hooks.py -v
+```
+
+Iterative Upscale of three iterations with `PixelTiledKSampleUpscaler` and with `PixelKSampleUpscaler`: the steps, cfg and
+denoise that the sampler gets in each iteration follow the denoise, cfg and steps schedule hooks, also two of them
+combined. Without a hook the tiled upscaler samples every iteration with the values as set. The upscale is replaced by a
+stand-in that keeps the size, and the sampling by recorders.
+
+## Sampler clones
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_sampler_clone.py -v
+```
+
+A `KSAMPLER_ADVANCED` cloned with other conditionings, as the Inspire Pack's
+`RemoveControlNetFromRegionalPrompts` clones the sampler of each regional prompt, keeps
+its sampler options, sigma factor and scheduler func, and samples with them.
+
+## Control Bridge in subgraphs and loops
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_control_bridge.py -v
+```
+
+`Control Bridge` with Mute or Bypass finds the nodes behind it in the workflow that Chrome
+sent with the prompt, `tests/workflows/control-bridge/`: in the same subgraph, behind the
+subgraph node when the bridge is the last node of one or two subgraphs, behind the right
+one of two uses of a subgraph, behind a reroute, and for the copy of the bridge that a
+loop makes. A bridge that nothing follows passes its value.
+With a running test server, `IMPACT_E2E_BASE_URL=http://127.0.0.1:18188 python3 -m pytest tests/test_e2e_control_bridge.py`
+loads two of these workflows in Chrome and clicks Run: the page bypasses the node behind
+the bridge and queues the workflow again without it. It also builds a bridge with Stop
+between two nodes: while the bridge is not active, the node before it does not run.
+
+## Values given to a node
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_node_inputs.py -v
+```
+
+A node leaves the values it was given as they were: `TwoSamplersForMask` samples with a
+noise mask of its own on a copy of the latent, and `StringListToString` does not rewrite
+its separator. ComfyUI hands a value, from its cache, to every other node that reads the
+same output, in later prompts too. `FaceDetailer` takes the default prompt it sets on a
+detector off again when the detection fails.
+
+`python -m pytest tests/test_concat_conditionings.py -v`, with the same variable, runs
+`ConcatConditionings` with one conditioning and with more.
+
+## Preview window of a Detailer
+
+```bash
+IMPACT_COMFY_ROOT=/path/to/ComfyUI python -m pytest tests/test_detailer_preview_window.py -v
+```
+
+The option `Impact: Preview in a window` is a property of the node in the workflow. The
+prompt handler gives it to the node of the prompt, also for a node in one or two
+subgraphs, and leaves a prompt without a workflow as it is. While such a node samples,
+its preview is sent with a display ID that no node has; any other node, and a page that
+cannot place a preview by its node, get the preview of ComfyUI.
+With a test server that can sample,
+`IMPACT_E2E_BASE_URL=http://127.0.0.1:18188 IMPACT_E2E_CHECKPOINT=<an SD1.5 checkpoint> python -m pytest tests/test_e2e_detailer_preview_window.py`
+presses the button in Chrome and clicks Run, with canvas nodes and with Vue nodes: the
+node shows no preview and keeps its height and its wildcard box, and the window gets one
+preview for each step. It drags the window, exports and reloads the workflow, runs two
+Detailers with a window each, selects a window and its node together, and runs a
+Detailer inside a subgraph. It then runs every Detailer node of the pack once without
+the option and once with it. `FaceDetailer` and `FaceDetailerPipe` need the Impact
+Subpack on the server and `IMPACT_E2E_FACE_DETECTOR`, the name of a face detector such as
+`bbox/face_yolov8m.pt`.
+
+## Chrome UI E2E
+
+`python3 tests/e2e_wildcards.py` creates and connects nodes, edits widgets,
+clicks Run, and checks the displayed results. `python3 tests/e2e_dd_compat.py`
+imports a prepared Detailer workflow through the UI and clicks Run to verify
+inference and image previews. Both default to headless Google Chrome; add
+`--headed` to watch the browser on a machine with a display.
+
+See [E2E setup and artifacts](../docs/E2E_TEST_STRATEGY.md). These scripts need
+a running test server and are separate from the curl-based API integration tests.
+
+Wildcard seed-control unit tests load the real extension with core-hook spies.
+Use the runtime specified in [Node unit tests](#node-unit-tests).
+They check policy selection, argument/return forwarding and error cleanup without
+reimplementing core seed arithmetic. Promoted controls also check per-instance
+modes, nested bindings, native projection identity, graceful fallback when subgraph
+APIs are unavailable, and policy restoration before serialization or after an error:
+
+```bash
+node --experimental-vm-modules --test tests/wildcard_seed_control.test.mjs
+```
+
+Chrome cache and original-PNG cases check actual seed updates, cache reuse, linked
+providers and native widget restoration in both modes. Fixed-mode cases cover
+increment/decrement/randomize under both before/after timing, manual seed/text edits,
+and resuming automatic increments after leaving fixed. Edge cases check changing
+the policy while fixed, preserving it through native reload and resuming decrement;
+an upstream seed changing despite the node's fixed mode; and three prompts submitted
+by one Run click without automatic seed changes or repeated downstream execution.
+Promoted-seed cases run three fixed queues per scenario, including nested subgraphs,
+contrasting host/interior modes and both native restoration modes. Direct-node transitions
+assert the actual POSTed seed, since backend history can normalize it after population.
+Native promoted widgets retain core identity and bookkeeping. These cases cover
+fixed queues and manual invalidation; the frontend's populate/before projection
+recreation behavior belongs in a separate core reproducer, not this fix's tests.
+`tests/test_wildcard_cache_artifacts.py` checks that the original prompt POST is
+saved before output/preview assertions, including when either assertion fails.
+It imports the Playwright harness but does not launch Chrome or a server.
+
+Fixed also pauses automatic variation of choices in `populated_text`, even if the
+selected policy is randomize. Use populate with the expression in `wildcard_text`
+for automatic variation. Manual and upstream inputs retain their cache semantics:
+seed-dependent text follows seed changes, while constant text can reuse cached
+output. Inspire GlobalSeed remains an independent upstream control.
+
+Run the Chrome checks against an isolated server:
+
+```bash
+python3 -m pytest tests/test_e2e_wildcard_cache.py -v
+python3 -m pytest tests/test_e2e_wildcard_tutorials.py -k native -v
+```
+
+Run CPU hook/cache checks and real SD1.5 conditioning/LoRA comparisons separately:
+
+```bash
+python3 tests/integration_wildcard_cache.py --comfy-root /path/to/ComfyUI
+python3 tests/integration_wildcard_cache_tensors.py --comfy-root /path/to/ComfyUI
+```
+
+The [E2E guide](../docs/E2E_TEST_STRATEGY.md) lists model overrides, pinned tutorial
+assets, the Inspire/SDXL tensor script and the original LBW sampling comparison.
+
+SAM execution and original tutorial suites check real ViT-B masks, downstream
+consumers and native widget restoration in both modes. The detector PNG executes;
+the Mask Pointer JSON covers loading only because its painted mask is absent.
+See the linked E2E guide for assets, environment variables and commands.
+
+`python3 -m pytest tests/test_e2e_legacy_sam.py -v` checks the legacy SAM menu
+and Clipspace button without importing the removed `ClipspaceDialog` module.
+Set `IMPACT_E2E_SAM_IMAGE` and install the configured SAM model to include real
+detection, repeated saving/pasting, RGB preservation, and native workflow reload
+in both widget restoration modes, starting from input and nested output images.
+The output case edits the second image of a batch and preserves the other image
+and the Clipspace selection after saving.
+Menu and keyboard/cancel/resize checks use a controlled preparation response;
+they do not load SAM. Detection/save cases use real preparation and inference.
+Run `python3 -m pytest tests/test_sam_api.py -v` against the current backend
+for repeated invalid-path rejection between valid preparation requests. It uses
+HTTP without launching Chrome and requires the configured SAM model. Run
+`node --experimental-vm-modules --test tests/legacy_sam.test.mjs` for current-image
+resizing and missing image metadata with controlled browser objects, including
+global and fallback UI exports.
+Older frontends without named widget restoration skip the two named detection
+cases; their positional save/reload cases still run.
+With Playwright and Chrome installed, `python3 -m pytest tests/test_e2e_ui.py`
+also checks failure cleanup and JavaScript errors during artifact saving using
+intercepted browser requests, without a server.
+With a running test server, `IMPACT_E2E_BASE_URL=http://127.0.0.1:18188 python3 -m pytest tests/test_e2e_switches.py`
+checks Switch/Combine import, browser reload, routing, and editing through Chrome,
+including non-default selection, legacy names, image/mask lists and batches, and
+SEGS concatenation. Mask batch checks compare every output pixel with expected
+patterns, including resizing, center cropping, batch order, and one-pixel dimensions.
+`python3 -m pytest tests/test_e2e_stop_iteration.py` checks in Chrome that
+Conditional Stop Iteration ends Run (Instant) and Run (On Change) after the prompt
+that reports a true condition and leaves them repeating for a false one, and
+that auto queue in another tab keeps running.
+`tests/stop_iteration.test.mjs` checks the queue mode and the legacy menu's Auto
+Queue state the listener changes.
+`tests/receiver_link_id.test.mjs` checks that Image Receiver, Latent Receiver and
+Value Receiver go by their own `link_id` without a link and by the node behind the
+link with one.
+`python3 tests/e2e_conditionings.py` compares conditioning results with core
+ComfyUI and checks regional-prompt combination, using the Detailer checkpoint.
+`python3 tests/e2e_tutorials.py` imports the original Switch tutorial PNGs,
+changes every selection, and compares final output pixels with direct core-node
+results. Set `IMPACT_TUTORIALS_DIR` to the tutorial checkout; see the E2E guide
+for its input images and OpenPose requirements.
+Image checks verify that browser previews contain the current server output,
+including rejecting blocked requests and stale pixels served at a new URL.
+`python3 tests/e2e_regional.py` checks exact color masks and the localized effect
+of all three regional prompts in the restored regional img2img tutorial.
+Set `IMPACT_REGIONAL_WORKFLOW` to that PNG or JSON; see the E2E guide for assets
+and dependencies. This checks regional processing, not artistic quality.
+
+`tests/test_e2e_widget_catalog.py` loads `workflows/all-impact-nodes.json` in
+Chrome and compares each node's live widget names, order, and values with
+`workflows/all-impact-nodes.widgets.json`. It checks both positional and named
+restoration, including nodes without widgets, aliases, and deprecated nodes.
+The catalog is created by UI node search and native Export; see the E2E guide
+for recording instructions. It tests loading, not execution of every node.
+For each new registered node, first verify the existing trusted catalog, then
+extend both fixtures through the recorder and rerun the E2E. Existing snapshot
+records must remain unchanged; see [the repository rules](../AGENTS.md).
+
+`node --test tests/lora_wildcard_source.test.mjs` checks dependent dropdown
+request ordering, saved selections, query encoding and isolation from existing
+nodes, including returning to a category while its older response is pending.
+`tests/test_e2e_lora_wildcard_source.py` verifies the same saved-value
+contract through Chrome search, editing, native Export and file import in both
+restoration modes. Configure its isolated server with
+`tests/wildcards/lora_samples`; see the E2E guide.
+
+`python3 tests/e2e_lora_wildcard_inference.py --artifacts /tmp/impact-lora-inference`
+checks all four modes and native workflow reload against core LoRA/CLIP/sampler
+nodes using real SD1.5 models. Configure the isolated server with
+`tests/wildcards/model_samples` and the models listed in the script docstring.
+It compares every output pixel, output text, filename, list length and entry order;
+browser previews must also match server images. A saved duplicate label must
+still select its original row after syntax expansion and native reload in both
+restoration modes. Mixed-syntax random/sequential/batch workflows also retain
+their original candidates, and leading punctuation is compared with core-node
+references. A legacy `pose` category resolves `poses.txt` and survives native
+reload even when the alias is absent from current dropdown options. This is
+separate from the model-free catalog and delayed-response tests.
+Use the deterministic FP32 server options in the E2E guide for pixel equality.
+`python3 tests/integration_lora_wildcard_tensors.py --comfy-root /path/to/ComfyUI`
+separately compares every conditioning tensor and MODEL/CLIP LoRA patch tensor
+and weight with core nodes under ComfyUI's default model-loading settings.
+It also checks populated/empty-category punctuation and BREAK conditioning and verifies
+that the input models retain no patches. Only unused HTTP route registration
+is substituted; model operations are real.
+
+`python3 tests/integration_lora_wildcard_validation.py --comfy-root /path/to/ComfyUI`
+uses the real ComfyUI input validator on CPU without loading models. Dynamic
+category aliases and saved choices remain accepted; invalid literal modes and numbers,
+invalid numeric strings and incompatible links are rejected with the expected
+input-specific error. Only the MODEL/CLIP input provider and unused HTTP route
+registration are substituted. Run separately from the stubbed unit tests.
+
+## Test Suites
+
+### test_encoding.sh (15 tests)
+**Purpose**: UTF-8 multi-language encoding validation
+**Server**: URL argument; defaults to `http://127.0.0.1:8198`.
+Configure an isolated server with `tests/wildcards/samples` before running.
+The script never changes configuration or starts/stops server processes.
+**Coverage**:
+- Korean Hangul characters
+- Emoji support
+- Chinese characters
+- Arabic RTL text
+- Mathematical and currency symbols
+- Mixed multi-language content
+- UTF-8 in dynamic prompts, quantifiers, multi-select
+
+## Quick Start
+
+```bash
+# Run against the isolated server described in docs/E2E_TEST_STRATEGY.md
+bash test_encoding.sh http://127.0.0.1:18188
+```
+
+## Test Infrastructure
+
+- **Encoding suite**: Uses an already-running isolated server; no configuration or process cleanup
+
+## Test Samples
+
+Located in `wildcards/samples/`:
+- `아름다운색.txt` - Korean UTF-8 test with 12 symbolic colors
+- `test_encoding_*.txt` - UTF-8 encoding test files
+
+## Documentation
+
+- [Wildcard System PRD](../docs/wildcards/WILDCARD_SYSTEM_PRD.md)
+- [System Design](../docs/wildcards/WILDCARD_SYSTEM_DESIGN.md)

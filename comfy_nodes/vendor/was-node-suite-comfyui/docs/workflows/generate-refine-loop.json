@@ -1,0 +1,1689 @@
+{
+  "id": "ba34e357-504d-4d87-93ab-a75c286f2fe2",
+  "revision": 0,
+  "last_node_id": 23,
+  "last_link_id": 32,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        80,
+        572
+      ],
+      "size": [
+        270,
+        84
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "unet_name": true,
+            "weight_dtype": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        },
+        "models": [
+          {
+            "name": "z_image_turbo_bf16.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+            "directory": "diffusion_models"
+          }
+        ]
+      },
+      "widgets_values": [
+        "z_image_turbo_bf16.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "z_image_turbo_bf16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "ModelSamplingAuraFlow",
+      "pos": [
+        430,
+        572
+      ],
+      "size": [
+        270,
+        82
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ModelSamplingAuraFlow",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "shift": true,
+            "sampling": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        3,
+        "flow"
+      ],
+      "widgets_values_named": {
+        "shift": 3,
+        "sampling": "flow"
+      }
+    },
+    {
+      "id": 3,
+      "type": "CLIPLoader",
+      "pos": [
+        80,
+        776
+      ],
+      "size": [
+        270,
+        108
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "clip_name": true,
+            "type": true,
+            "device": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        },
+        "models": [
+          {
+            "name": "qwen_3_4b.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+            "directory": "text_encoders"
+          }
+        ]
+      },
+      "widgets_values": [
+        "qwen_3_4b.safetensors",
+        "lumina2",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen_3_4b.safetensors",
+        "type": "lumina2",
+        "device": "default"
+      }
+    },
+    {
+      "id": 4,
+      "type": "VAELoader",
+      "pos": [
+        80,
+        1004
+      ],
+      "size": [
+        270,
+        58
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            17
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "vae_name": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        },
+        "models": [
+          {
+            "name": "ae.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors",
+            "directory": "vae"
+          }
+        ]
+      },
+      "widgets_values": [
+        "ae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "ae.safetensors"
+      }
+    },
+    {
+      "id": 5,
+      "type": "CLIPLoader",
+      "pos": [
+        80,
+        1182
+      ],
+      "size": [
+        270,
+        106
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            2,
+            18,
+            27
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "clip_name": true,
+            "type": true,
+            "device": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        },
+        "models": [
+          {
+            "name": "qwen3.5_9b_int8_convrot.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+            "directory": "text_encoders"
+          }
+        ]
+      },
+      "widgets_values": [
+        "qwen3.5_9b_int8_convrot.safetensors",
+        "krea2",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+        "type": "krea2",
+        "device": "default"
+      }
+    },
+    {
+      "id": 6,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        80,
+        60
+      ],
+      "size": [
+        400,
+        202
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            3,
+            20,
+            29
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "value": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "Three yellow rubber ducks and two orange cats and a dog sitting on a blue velvet sofa, a framed sign on the wall above them reads 'TRY AGAIN', a green umbrella leaning against the left arm of the sofa, soft window light"
+      ],
+      "widgets_values_named": {
+        "value": "Three yellow rubber ducks and two orange cats and a dog sitting on a blue velvet sofa, a framed sign on the wall above them reads 'TRY AGAIN', a green umbrella leaning against the left arm of the sofa, soft window light"
+      }
+    },
+    {
+      "id": 7,
+      "type": "EmptySD3LatentImage",
+      "pos": [
+        430,
+        776
+      ],
+      "size": [
+        270,
+        106
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            15
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptySD3LatentImage",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "width": true,
+            "height": true,
+            "batch_size": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        1024,
+        1024,
+        2
+      ],
+      "widgets_values_named": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 2
+      }
+    },
+    {
+      "id": 10,
+      "type": "WASWhileLoopOpen",
+      "pos": [
+        900,
+        60
+      ],
+      "size": [
+        270,
+        204
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value_1",
+          "shape": 7,
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "value_2",
+          "shape": 7,
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "value_3",
+          "shape": 7,
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "value_4",
+          "shape": 7,
+          "type": "*",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "iterator",
+          "type": "WAS_LOOP",
+          "links": [
+            22
+          ]
+        },
+        {
+          "name": "index",
+          "type": "INT",
+          "links": [
+            10
+          ]
+        },
+        {
+          "name": "metadata",
+          "type": "DICT",
+          "links": null
+        },
+        {
+          "name": "value_1",
+          "type": "*",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "value_2",
+          "type": "*",
+          "links": [
+            5
+          ]
+        },
+        {
+          "name": "value_3",
+          "type": "*",
+          "links": [
+            6
+          ]
+        },
+        {
+          "name": "value_4",
+          "type": "*",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASWhileLoopOpen",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "max_iterations": true,
+            "start": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        6,
+        0
+      ],
+      "widgets_values_named": {
+        "max_iterations": 6,
+        "start": 0
+      }
+    },
+    {
+      "id": 11,
+      "type": "WASRevisePrompt",
+      "pos": [
+        1250,
+        60
+      ],
+      "size": [
+        390,
+        438
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        },
+        {
+          "name": "feedback",
+          "shape": 7,
+          "type": "STRING",
+          "link": 4
+        },
+        {
+          "name": "last_prompt",
+          "shape": 7,
+          "type": "STRING",
+          "link": 5
+        },
+        {
+          "name": "last_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "links": [
+            7,
+            25
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASRevisePrompt",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "prompt": true,
+            "temperature": true,
+            "seed": true,
+            "max_length": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "",
+        0,
+        0,
+        "fixed",
+        384
+      ],
+      "widgets_values_named": {
+        "prompt": "",
+        "temperature": 0,
+        "seed": 0,
+        "control_after_generate": "fixed",
+        "max_length": 384
+      }
+    },
+    {
+      "id": 12,
+      "type": "CLIPTextEncode",
+      "pos": [
+        1732,
+        60
+      ],
+      "size": [
+        402,
+        200
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 8
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            9,
+            13
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "text": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "text": ""
+      }
+    },
+    {
+      "id": 13,
+      "type": "ConditioningZeroOut",
+      "pos": [
+        1732,
+        380
+      ],
+      "size": [
+        206,
+        27
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ConditioningZeroOut",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "WASNumberExpression",
+      "pos": [
+        1250,
+        618
+      ],
+      "size": [
+        402,
+        230
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "a",
+          "shape": 7,
+          "type": "FLOAT,NUMBER,INT,BOOLEAN",
+          "link": 10
+        },
+        {
+          "name": "b",
+          "shape": 7,
+          "type": "FLOAT,NUMBER,INT,BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "number",
+          "type": "NUMBER",
+          "links": null
+        },
+        {
+          "name": "float",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "int",
+          "type": "INT",
+          "links": [
+            12
+          ]
+        },
+        {
+          "name": "boolean",
+          "type": "BOOLEAN",
+          "links": null
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASNumberExpression",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "expression": true,
+            "decimals": true,
+            "on_error": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "a * 1000 + 42",
+        6,
+        "error"
+      ],
+      "widgets_values_named": {
+        "expression": "a * 1000 + 42",
+        "decimals": 6,
+        "on_error": "error"
+      }
+    },
+    {
+      "id": 15,
+      "type": "KSampler",
+      "pos": [
+        2214,
+        60
+      ],
+      "size": [
+        341,
+        540
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 11
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 13
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 14
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 15
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "seed": true,
+            "steps": true,
+            "cfg": true,
+            "sampler_name": true,
+            "scheduler": true,
+            "denoise": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        0,
+        "fixed",
+        8,
+        1,
+        "res_multistep",
+        "simple",
+        1
+      ],
+      "widgets_values_named": {
+        "seed": 0,
+        "control_after_generate": "fixed",
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "res_multistep",
+        "scheduler": "simple",
+        "denoise": 1
+      }
+    },
+    {
+      "id": 16,
+      "type": "VAEDecode",
+      "pos": [
+        2635,
+        60
+      ],
+      "size": [
+        140,
+        46
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 16
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 17
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            19
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "WASJudgeImages",
+      "pos": [
+        2855,
+        60
+      ],
+      "size": [
+        391,
+        194
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 18
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 19
+        },
+        {
+          "name": "source",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": 20
+        }
+      ],
+      "outputs": [
+        {
+          "name": "best",
+          "type": "IMAGE",
+          "links": [
+            26
+          ]
+        },
+        {
+          "name": "index",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "passed",
+          "type": "BOOLEAN",
+          "links": [
+            21
+          ]
+        },
+        {
+          "name": "scores",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "notes",
+          "type": "STRING",
+          "links": [
+            24
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASJudgeImages",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "prompt": true,
+            "least_following": true,
+            "least_consistency": true,
+            "least_quality": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        },
+        "was_panel_heights": {
+          "was_vision_agent_ui": 644
+        }
+      },
+      "widgets_values": [
+        "",
+        9,
+        8,
+        6
+      ],
+      "widgets_values_named": {
+        "prompt": "",
+        "least_following": 9,
+        "least_consistency": 8,
+        "least_quality": 6
+      }
+    },
+    {
+      "id": 18,
+      "type": "Logic NOT",
+      "pos": [
+        2990.75,
+        344
+      ],
+      "size": [
+        272,
+        60
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "boolean",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "boolean"
+          },
+          "link": 21
+        }
+      ],
+      "outputs": [
+        {
+          "name": "BOOLEAN",
+          "type": "BOOLEAN",
+          "links": [
+            23
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Logic NOT",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "boolean": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        false
+      ],
+      "widgets_values_named": {
+        "boolean": false
+      }
+    },
+    {
+      "id": 19,
+      "type": "WASWhileLoopClose",
+      "pos": [
+        3342.75,
+        60
+      ],
+      "size": [
+        272,
+        429
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "iterator",
+          "type": "WAS_LOOP",
+          "link": 22
+        },
+        {
+          "name": "value_1",
+          "shape": 7,
+          "type": "*",
+          "link": 24
+        },
+        {
+          "name": "value_2",
+          "shape": 7,
+          "type": "*",
+          "link": 25
+        },
+        {
+          "name": "value_3",
+          "shape": 7,
+          "type": "*",
+          "link": 26
+        },
+        {
+          "name": "value_4",
+          "shape": 7,
+          "type": "*",
+          "link": null
+        },
+        {
+          "name": "continue_loop",
+          "type": "BOOLEAN,NUMBER,INT,FLOAT",
+          "widget": {
+            "name": "continue_loop"
+          },
+          "link": 23
+        }
+      ],
+      "outputs": [
+        {
+          "name": "metadata",
+          "type": "DICT",
+          "links": null
+        },
+        {
+          "name": "value_1",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "value_2",
+          "type": "STRING",
+          "links": [
+            31
+          ]
+        },
+        {
+          "name": "value_3",
+          "type": "IMAGE",
+          "links": [
+            28,
+            32
+          ]
+        },
+        {
+          "name": "value_4",
+          "type": "*",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASWhileLoopClose",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "continue_loop": true,
+            "accumulate": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        },
+        "was_panel_heights": {
+          "was_loop_state_ui": 263
+        }
+      },
+      "widgets_values": [
+        false,
+        true
+      ],
+      "widgets_values_named": {
+        "continue_loop": false,
+        "accumulate": true
+      }
+    },
+    {
+      "id": 20,
+      "type": "WASJudgeImages",
+      "pos": [
+        3798,
+        60
+      ],
+      "size": [
+        391,
+        498
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 27
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 28
+        },
+        {
+          "name": "source",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": 29
+        }
+      ],
+      "outputs": [
+        {
+          "name": "best",
+          "type": "IMAGE",
+          "links": [
+            30
+          ]
+        },
+        {
+          "name": "index",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "passed",
+          "type": "BOOLEAN",
+          "links": null
+        },
+        {
+          "name": "scores",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "notes",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASJudgeImages",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "prompt": true,
+            "least_following": true,
+            "least_consistency": true,
+            "least_quality": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "",
+        9,
+        8,
+        6
+      ],
+      "widgets_values_named": {
+        "prompt": "",
+        "least_following": 9,
+        "least_consistency": 8,
+        "least_quality": 6
+      }
+    },
+    {
+      "id": 21,
+      "type": "SaveImage",
+      "pos": [
+        4270,
+        60
+      ],
+      "size": [
+        462,
+        421
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 30
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveImage",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "filename_prefix": true
+          },
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "refine/generate"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "refine/generate"
+      }
+    },
+    {
+      "id": 22,
+      "type": "WASDisplayAny",
+      "pos": [
+        3798,
+        678
+      ],
+      "size": [
+        392,
+        220
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "*",
+          "link": 31
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "shape": 6,
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 23,
+      "type": "PreviewImage",
+      "pos": [
+        4270,
+        601
+      ],
+      "size": [
+        460,
+        421
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 32
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      5,
+      0,
+      11,
+      0,
+      "CLIP"
+    ],
+    [
+      3,
+      6,
+      0,
+      11,
+      4,
+      "STRING"
+    ],
+    [
+      4,
+      10,
+      3,
+      11,
+      1,
+      "STRING"
+    ],
+    [
+      5,
+      10,
+      4,
+      11,
+      2,
+      "STRING"
+    ],
+    [
+      6,
+      10,
+      5,
+      11,
+      3,
+      "IMAGE"
+    ],
+    [
+      7,
+      11,
+      0,
+      12,
+      1,
+      "STRING"
+    ],
+    [
+      8,
+      3,
+      0,
+      12,
+      0,
+      "CLIP"
+    ],
+    [
+      9,
+      12,
+      0,
+      13,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      11,
+      2,
+      0,
+      15,
+      0,
+      "MODEL"
+    ],
+    [
+      12,
+      14,
+      2,
+      15,
+      4,
+      "INT"
+    ],
+    [
+      13,
+      12,
+      0,
+      15,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      14,
+      13,
+      0,
+      15,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      15,
+      7,
+      0,
+      15,
+      3,
+      "LATENT"
+    ],
+    [
+      16,
+      15,
+      0,
+      16,
+      0,
+      "LATENT"
+    ],
+    [
+      17,
+      4,
+      0,
+      16,
+      1,
+      "VAE"
+    ],
+    [
+      18,
+      5,
+      0,
+      17,
+      0,
+      "CLIP"
+    ],
+    [
+      19,
+      16,
+      0,
+      17,
+      1,
+      "IMAGE"
+    ],
+    [
+      20,
+      6,
+      0,
+      17,
+      3,
+      "STRING"
+    ],
+    [
+      21,
+      17,
+      2,
+      18,
+      0,
+      "BOOLEAN"
+    ],
+    [
+      27,
+      5,
+      0,
+      20,
+      0,
+      "CLIP"
+    ],
+    [
+      28,
+      19,
+      3,
+      20,
+      1,
+      "IMAGE"
+    ],
+    [
+      29,
+      6,
+      0,
+      20,
+      3,
+      "STRING"
+    ],
+    [
+      30,
+      20,
+      0,
+      21,
+      0,
+      "IMAGE"
+    ],
+    [
+      31,
+      19,
+      2,
+      22,
+      0,
+      "STRING"
+    ],
+    [
+      32,
+      19,
+      3,
+      23,
+      0,
+      "IMAGE"
+    ],
+    [
+      10,
+      10,
+      1,
+      14,
+      0,
+      "INT"
+    ],
+    [
+      22,
+      10,
+      0,
+      19,
+      0,
+      "WAS_LOOP"
+    ],
+    [
+      24,
+      17,
+      4,
+      19,
+      1,
+      "STRING"
+    ],
+    [
+      25,
+      11,
+      0,
+      19,
+      2,
+      "STRING"
+    ],
+    [
+      26,
+      17,
+      0,
+      19,
+      3,
+      "IMAGE"
+    ],
+    [
+      23,
+      18,
+      0,
+      19,
+      5,
+      "BOOLEAN"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 2,
+      "title": "Inputs",
+      "bounding": [
+        40,
+        -60,
+        480,
+        392
+      ],
+      "color": "#b58b2a",
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Models",
+      "bounding": [
+        40,
+        452,
+        700,
+        906
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Retry loop: revise the prompt, generate, judge",
+      "bounding": [
+        860,
+        -60,
+        2794.75,
+        978
+      ],
+      "color": "#8A8",
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "Results",
+      "bounding": [
+        3758,
+        -60,
+        1014,
+        1152
+      ],
+      "color": "#a1309b",
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ue_links": [],
+    "links_added_by_ue": [],
+    "ds": {
+      "scale": 0.49357208448117873,
+      "offset": [
+        2013.8201424001197,
+        1054.4723522158627
+      ]
+    },
+    "frontendVersion": "1.58.5",
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true
+  },
+  "extensions": {
+    "models": [
+      {
+        "name": "z_image_turbo_bf16.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+        "directory": "diffusion_models"
+      },
+      {
+        "name": "qwen_3_4b.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+        "directory": "text_encoders"
+      },
+      {
+        "name": "ae.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors",
+        "directory": "vae"
+      },
+      {
+        "name": "qwen3.5_9b_int8_convrot.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+        "directory": "text_encoders"
+      }
+    ]
+  },
+  "version": 0.4,
+  "seed_widgets": {
+    "11": 3,
+    "15": 0
+  }
+}

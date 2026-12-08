@@ -1,0 +1,1215 @@
+{
+  "id": "06ed54b2-9aae-46df-93af-603fce53580d",
+  "revision": 0,
+  "last_node_id": 13,
+  "last_link_id": 8,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "WASStringList",
+      "pos": [
+        480,
+        0
+      ],
+      "size": [
+        440,
+        470
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "text",
+          "name": "text",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "lines",
+          "name": "lines",
+          "type": "STRING",
+          "widget": {
+            "name": "lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_blank_lines",
+          "name": "skip_blank_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_blank_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_comment_lines",
+          "name": "skip_comment_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_comment_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "combine",
+          "name": "combine",
+          "type": "COMBO",
+          "widget": {
+            "name": "combine"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "join_with",
+          "name": "join_with",
+          "type": "COMBO",
+          "widget": {
+            "name": "join_with"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "precompile_list",
+          "name": "precompile_list",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "precompile_list"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "num_items",
+          "name": "num_items",
+          "type": "INT",
+          "widget": {
+            "name": "num_items"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "strings",
+          "name": "strings",
+          "shape": 6,
+          "type": "STRING",
+          "links": [
+            1
+          ]
+        },
+        {
+          "localized_name": "count",
+          "name": "count",
+          "type": "INT",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASStringList",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [
+        "# Animals at dawn\n$light = {soft rim light|golden backlight|low winter sun}\na red fox asleep in long grass, morning haze, $light\n@increment a heron standing in still water, mist, reeds\n> a heron lifting off the water, wings spread\n| a heron with a fish in its beak\n| a heron preening at sunrise\na snow hare in a birch wood, {fresh snow|frost on every branch}\n~a grey wolf on a ridge at dusk, wind in the fur\n\n== City ==\na rain-soaked neon alley at night, reflections in the puddles\na rooftop garden at dusk, string lights, $light\n~== Ocean ==\na lighthouse in a storm, spray over the rocks",
+        true,
+        true,
+        1117117126,
+        "fixed",
+        "concatenate",
+        "comma",
+        1
+      ],
+      "widgets_values_named": {
+        "lines": "# Animals at dawn\n$light = {soft rim light|golden backlight|low winter sun}\na red fox asleep in long grass, morning haze, $light\n@increment a heron standing in still water, mist, reeds\n> a heron lifting off the water, wings spread\n| a heron with a fish in its beak\n| a heron preening at sunrise\na snow hare in a birch wood, {fresh snow|frost on every branch}\n~a grey wolf on a ridge at dusk, wind in the fur\n\n== City ==\na rain-soaked neon alley at night, reflections in the puddles\na rooftop garden at dusk, string lights, $light\n~== Ocean ==\na lighthouse in a storm, spray over the rocks",
+        "skip_blank_lines": true,
+        "skip_comment_lines": true,
+        "seed": 1117117126,
+        "control_after_generate": "fixed",
+        "combine": "concatenate",
+        "join_with": "comma",
+        "precompile_list": false,
+        "num_items": 1
+      }
+    },
+    {
+      "id": 2,
+      "type": "WASDisplayAny",
+      "pos": [
+        1000,
+        0
+      ],
+      "size": [
+        440,
+        380
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "*",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "shape": 6,
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 3,
+      "type": "WASDisplayAny",
+      "pos": [
+        1000,
+        470
+      ],
+      "size": [
+        440,
+        170
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "*",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "shape": 6,
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 4,
+      "type": "WASMultilineTextAdvanced",
+      "pos": [
+        480,
+        950
+      ],
+      "size": [
+        440,
+        396
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "text",
+          "name": "text",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "lines",
+          "name": "lines",
+          "type": "STRING",
+          "widget": {
+            "name": "lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_blank_lines",
+          "name": "skip_blank_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_blank_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_comment_lines",
+          "name": "skip_comment_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_comment_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "join_with",
+          "name": "join_with",
+          "type": "COMBO",
+          "widget": {
+            "name": "join_with"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASMultilineTextAdvanced",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [
+        "// Subject\na red fox curled up in deep snow,\n~wearing a tiny knitted scarf,\n// Light\n@random soft rim light\n| golden hour backlight\n| overcast, diffuse light\n// Style\nshallow depth of field{, film grain|}\n~black and white,\n/* camera notes:\n85mm, f/1.8 */\nmuted colours",
+        false,
+        true,
+        "comma",
+        2292012473,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "lines": "// Subject\na red fox curled up in deep snow,\n~wearing a tiny knitted scarf,\n// Light\n@random soft rim light\n| golden hour backlight\n| overcast, diffuse light\n// Style\nshallow depth of field{, film grain|}\n~black and white,\n/* camera notes:\n85mm, f/1.8 */\nmuted colours",
+        "skip_blank_lines": false,
+        "skip_comment_lines": true,
+        "join_with": "comma",
+        "seed": 2292012473,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 5,
+      "type": "WASDisplayAny",
+      "pos": [
+        1000,
+        950
+      ],
+      "size": [
+        440,
+        220
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "*",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "shape": 6,
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 6,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        0,
+        1656
+      ],
+      "size": [
+        400,
+        220
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "STRING",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [
+        "// Wired in from another node\na paper boat drifting on a puddle, overcast light\n~a kite over dunes, hard noon sun\na glasshouse full of ferns, condensation on the panes"
+      ],
+      "widgets_values_named": {
+        "value": "// Wired in from another node\na paper boat drifting on a puddle, overcast light\n~a kite over dunes, hard noon sun\na glasshouse full of ferns, condensation on the panes"
+      }
+    },
+    {
+      "id": 7,
+      "type": "WASStringList",
+      "pos": [
+        480,
+        1656
+      ],
+      "size": [
+        440,
+        416
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "text",
+          "name": "text",
+          "shape": 7,
+          "type": "STRING",
+          "link": 4
+        },
+        {
+          "localized_name": "lines",
+          "name": "lines",
+          "type": "STRING",
+          "widget": {
+            "name": "lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_blank_lines",
+          "name": "skip_blank_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_blank_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_comment_lines",
+          "name": "skip_comment_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_comment_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "combine",
+          "name": "combine",
+          "type": "COMBO",
+          "widget": {
+            "name": "combine"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "join_with",
+          "name": "join_with",
+          "type": "COMBO",
+          "widget": {
+            "name": "join_with"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "precompile_list",
+          "name": "precompile_list",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "precompile_list"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "num_items",
+          "name": "num_items",
+          "type": "INT",
+          "widget": {
+            "name": "num_items"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "strings",
+          "name": "strings",
+          "shape": 6,
+          "type": "STRING",
+          "links": [
+            5
+          ]
+        },
+        {
+          "localized_name": "count",
+          "name": "count",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASStringList",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [
+        "These typed lines are kept, and the wired text is used while the wire is in",
+        true,
+        true,
+        0,
+        "fixed",
+        "concatenate",
+        "comma",
+        1
+      ],
+      "widgets_values_named": {
+        "lines": "These typed lines are kept, and the wired text is used while the wire is in",
+        "skip_blank_lines": true,
+        "skip_comment_lines": true,
+        "seed": 0,
+        "control_after_generate": "fixed",
+        "combine": "concatenate",
+        "join_with": "comma",
+        "precompile_list": false,
+        "num_items": 1
+      }
+    },
+    {
+      "id": 8,
+      "type": "WASDisplayAny",
+      "pos": [
+        1000,
+        1656
+      ],
+      "size": [
+        440,
+        220
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "*",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "shape": 6,
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 9,
+      "type": "WASStringList",
+      "pos": [
+        480,
+        2382
+      ],
+      "size": [
+        440,
+        480
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "text",
+          "name": "text",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "text_2",
+          "name": "text_2",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "text_3",
+          "name": "text_3",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "text_4",
+          "name": "text_4",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "lines",
+          "name": "lines",
+          "type": "STRING",
+          "widget": {
+            "name": "lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_blank_lines",
+          "name": "skip_blank_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_blank_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_comment_lines",
+          "name": "skip_comment_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_comment_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "combine",
+          "name": "combine",
+          "type": "COMBO",
+          "widget": {
+            "name": "combine"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "join_with",
+          "name": "join_with",
+          "type": "COMBO",
+          "widget": {
+            "name": "join_with"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "precompile_list",
+          "name": "precompile_list",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "precompile_list"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "num_items",
+          "name": "num_items",
+          "type": "INT",
+          "widget": {
+            "name": "num_items"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "strings",
+          "name": "strings",
+          "shape": 6,
+          "type": "STRING",
+          "links": [
+            6
+          ]
+        },
+        {
+          "localized_name": "count",
+          "name": "count",
+          "type": "INT",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASStringList",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "[{\"name\":\"Style\",\"mode\":\"fixed\",\"pick\":2,\"start\":1,\"on\":true,\"lines\":\"watercolour illustration, soft paper texture\\nink and wash, loose brushwork\"},{\"name\":\"Prompts\",\"mode\":\"all\",\"pick\":1,\"start\":1,\"on\":true,\"lines\":\"a fox reading under a lamp\\na heron fishing at dawn\\na hare in a field of poppies\\nan owl on a frosted branch\\na deer crossing a stream\"},{\"name\":\"Light\",\"mode\":\"random\",\"pick\":1,\"start\":1,\"on\":true,\"lines\":\"golden hour\\nblue hour\\novercast noon\"},{\"name\":\"Background\",\"mode\":\"random\",\"pick\":3,\"start\":1,\"on\":true,\"lines\":\"a misty forest\\na snowy village\\na quiet harbour\"}]",
+        true,
+        true,
+        0,
+        "fixed",
+        "concatenate",
+        "comma",
+        1
+      ],
+      "widgets_values_named": {
+        "lines": "[{\"name\":\"Style\",\"mode\":\"fixed\",\"pick\":2,\"start\":1,\"on\":true,\"lines\":\"watercolour illustration, soft paper texture\\nink and wash, loose brushwork\"},{\"name\":\"Prompts\",\"mode\":\"all\",\"pick\":1,\"start\":1,\"on\":true,\"lines\":\"a fox reading under a lamp\\na heron fishing at dawn\\na hare in a field of poppies\\nan owl on a frosted branch\\na deer crossing a stream\"},{\"name\":\"Light\",\"mode\":\"random\",\"pick\":1,\"start\":1,\"on\":true,\"lines\":\"golden hour\\nblue hour\\novercast noon\"},{\"name\":\"Background\",\"mode\":\"random\",\"pick\":3,\"start\":1,\"on\":true,\"lines\":\"a misty forest\\na snowy village\\na quiet harbour\"}]",
+        "skip_blank_lines": true,
+        "skip_comment_lines": true,
+        "seed": 0,
+        "control_after_generate": "fixed",
+        "combine": "concatenate",
+        "join_with": "comma",
+        "precompile_list": false,
+        "num_items": 1
+      }
+    },
+    {
+      "id": 10,
+      "type": "WASDisplayAny",
+      "pos": [
+        1000,
+        2382
+      ],
+      "size": [
+        440,
+        380
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "*",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "shape": 6,
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 11,
+      "type": "WASDisplayAny",
+      "pos": [
+        1000,
+        2852
+      ],
+      "size": [
+        440,
+        170
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "*",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "shape": 6,
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 12,
+      "type": "WASStringList",
+      "pos": [
+        480,
+        3332
+      ],
+      "size": [
+        440,
+        480
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "text",
+          "name": "text",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "text_2",
+          "name": "text_2",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "text_3",
+          "name": "text_3",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "text_4",
+          "name": "text_4",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "lines",
+          "name": "lines",
+          "type": "STRING",
+          "widget": {
+            "name": "lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_blank_lines",
+          "name": "skip_blank_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_blank_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skip_comment_lines",
+          "name": "skip_comment_lines",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "skip_comment_lines"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "combine",
+          "name": "combine",
+          "type": "COMBO",
+          "widget": {
+            "name": "combine"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "join_with",
+          "name": "join_with",
+          "type": "COMBO",
+          "widget": {
+            "name": "join_with"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "precompile_list",
+          "name": "precompile_list",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "precompile_list"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "num_items",
+          "name": "num_items",
+          "type": "INT",
+          "widget": {
+            "name": "num_items"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "strings",
+          "name": "strings",
+          "shape": 6,
+          "type": "STRING",
+          "links": [
+            8
+          ]
+        },
+        {
+          "localized_name": "count",
+          "name": "count",
+          "type": "INT",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASStringList",
+        "was_show_advanced": false,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "[{\"name\":\"Style\",\"mode\":\"fixed\",\"pick\":1,\"start\":1,\"on\":true,\"lines\":\"watercolour illustration, soft paper texture\\nink and wash, loose brushwork\"},{\"name\":\"Subject\",\"mode\":\"random\",\"pick\":2,\"start\":1,\"on\":true,\"lines\":\"a fox reading under a lamp\\na heron fishing at dawn\\na hare in a field of poppies\\nan owl on a frosted branch\"},{\"name\":\"Light\",\"mode\":\"increment\",\"pick\":2,\"start\":1,\"on\":true,\"lines\":\"golden hour\\nblue hour\\novercast noon\"},{\"name\":\"Background\",\"mode\":\"random\",\"pick\":3,\"start\":1,\"on\":true,\"lines\":\"a {misty|frozen} forest\\na snowy village\\na quiet harbour\"}]",
+        true,
+        true,
+        0,
+        "fixed",
+        "precompile",
+        "comma",
+        4
+      ],
+      "widgets_values_named": {
+        "lines": "[{\"name\":\"Style\",\"mode\":\"fixed\",\"pick\":1,\"start\":1,\"on\":true,\"lines\":\"watercolour illustration, soft paper texture\\nink and wash, loose brushwork\"},{\"name\":\"Subject\",\"mode\":\"random\",\"pick\":2,\"start\":1,\"on\":true,\"lines\":\"a fox reading under a lamp\\na heron fishing at dawn\\na hare in a field of poppies\\nan owl on a frosted branch\"},{\"name\":\"Light\",\"mode\":\"increment\",\"pick\":2,\"start\":1,\"on\":true,\"lines\":\"golden hour\\nblue hour\\novercast noon\"},{\"name\":\"Background\",\"mode\":\"random\",\"pick\":3,\"start\":1,\"on\":true,\"lines\":\"a {misty|frozen} forest\\na snowy village\\na quiet harbour\"}]",
+        "skip_blank_lines": true,
+        "skip_comment_lines": true,
+        "seed": 0,
+        "control_after_generate": "fixed",
+        "combine": "concatenate",
+        "join_with": "comma",
+        "precompile_list": true,
+        "num_items": 4
+      }
+    },
+    {
+      "id": 13,
+      "type": "WASDisplayAny",
+      "pos": [
+        1000,
+        3332
+      ],
+      "size": [
+        440,
+        380
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "*",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "shape": 6,
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WASDisplayAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "8.0"
+        }
+      },
+      "widgets_values": [],
+      "widgets_values_named": {}
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      1,
+      1,
+      3,
+      0,
+      "INT"
+    ],
+    [
+      3,
+      4,
+      0,
+      5,
+      0,
+      "STRING"
+    ],
+    [
+      4,
+      6,
+      0,
+      7,
+      0,
+      "STRING"
+    ],
+    [
+      5,
+      7,
+      0,
+      8,
+      0,
+      "STRING"
+    ],
+    [
+      6,
+      9,
+      0,
+      10,
+      0,
+      "STRING"
+    ],
+    [
+      7,
+      9,
+      1,
+      11,
+      0,
+      "INT"
+    ],
+    [
+      8,
+      12,
+      0,
+      13,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Multiline Text Lists: one entry per line, notes and switched-off lines left out",
+      "bounding": [
+        440,
+        -120,
+        1040,
+        830
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Multiline Text (Advanced): the kept lines joined into one prompt",
+      "bounding": [
+        440,
+        830,
+        1040,
+        586
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "A STRING wired into text replaces the typed lines",
+      "bounding": [
+        -40,
+        1536,
+        1520,
+        606
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Multiline Text Lists with four lists: a fixed style, every prompt, then a random light and background",
+      "bounding": [
+        440,
+        2262,
+        1040,
+        830
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "Multiline Text Lists, combine precompile: four whole prompts per run, each a turn on from the last",
+      "bounding": [
+        440,
+        3212,
+        1040,
+        670
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ue_links": [],
+    "links_added_by_ue": [],
+    "ds": {
+      "scale": 0.4,
+      "offset": [
+        120,
+        200
+      ]
+    }
+  },
+  "version": 0.4
+}
