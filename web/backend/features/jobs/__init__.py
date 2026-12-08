@@ -9,9 +9,13 @@ from .jobs import (
 from .jobs import (
     JobRequestError as JobRequestError,
 )
+from .jobs import (
+    ViggleRequestFields as ViggleRequestFields,
+)
 
 __all__ = [
     "JobManager",
+    "ViggleRequestFields",
     "JobNotReadyError",
     "JobRequestError",
 ]

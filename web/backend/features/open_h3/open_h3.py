@@ -712,3 +712,12 @@ def _string_mapping(value: object) -> dict[str, object] | None:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
         return None
     return cast(dict[str, object], value)
+
+
+def workflow_to_prompt(
+    workflow: Mapping[str, object],
+    object_info: Mapping[str, object],
+    overrides: Mapping[str, dict[str, JsonValue]] | None = None,
+) -> ComfyPrompt:
+    """Convert a UI-format workflow to an API prompt using the live node schema."""
+    return _workflow_to_prompt(workflow, object_info, overrides or {})

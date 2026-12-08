@@ -59,13 +59,6 @@ async function mockRealApi(page: Page): Promise<unknown[]> {
             await route.fulfill({ json: { realConnection: true } })
         } else if (path === '/api/model-bundles') {
             await route.fulfill({ json: bundleSnapshot })
-        } else if (path === '/api/context-loop/readiness') {
-            await route.fulfill({ json: {
-                ready: true,
-                message: 'Pinned nodes, exact models and queue are ready.',
-                missingNodes: [],
-                missingModels: [],
-            } })
         } else if (path.startsWith('/api/uploads/')) {
             await route.fulfill({ status: 201, json: { id: path.split('/').at(-1) } })
         } else if (path === '/api/jobs') {
@@ -136,13 +129,6 @@ async function installModelBundleDownloadMock(page: Page): Promise<string[]> {
             const bundleId = path.split('/').at(-2)
             const bundle = bundles.find((item) => item.id === bundleId)
             await route.fulfill({ status: 202, json: bundle ?? {} })
-        } else if (path === '/api/context-loop/readiness') {
-            await route.fulfill({ json: {
-                ready: false,
-                message: 'Test readiness only.',
-                missingNodes: [],
-                missingModels: [],
-            } })
         } else if (path === '/api/open-h3/readiness') {
             await route.fulfill({ json: {
                 ready: false,
@@ -189,27 +175,6 @@ test('H3 Regenerate shows license issues as a warning instead of blocking a read
     await expect(page.getByText('Добавь исходное видео MP4.')).toBeVisible()
 })
 
-test('downloads only the explicitly selected Context Loop and H3 route bundles', async ({ page }) => {
-    const downloads = await installModelBundleDownloadMock(page)
-    await page.goto('/')
-    await toolLink(page, 'Context Loop').click()
-    await page.getByRole('radio', { name: /Ref2V Masked Video Inpaint/ }).check()
-    await expect(page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })).toBeVisible()
-    expect(downloads).toEqual([])
-    await page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })
-        .getByRole('button', { name: 'Загрузить этот комплект' }).click()
-    await expect.poll(() => downloads.length).toBe(1)
-    expect(downloads[0]).toBe('POST /api/model-bundles/context_loop_ref2v_masked_video_inpaint/download')
-
-    await toolLink(page, 'H3 Regenerate').click()
-    await page.getByRole('radio', { name: /Open-H3 IC.*2560×1440/ }).check()
-    await expect(page.getByRole('region', { name: 'Комплект H3 Regenerate · Open-H3 IC 2K / 4K' })).toBeVisible()
-    expect(downloads).toHaveLength(1)
-    await page.getByRole('region', { name: 'Комплект H3 Regenerate · Open-H3 IC 2K / 4K' })
-        .getByRole('button', { name: 'Загрузить этот комплект' }).click()
-    await expect.poll(() => downloads.length).toBe(2)
-    expect(downloads[1]).toBe('POST /api/model-bundles/open_h3_ic/download')
-})
 
 test('shows current model download speed and ETA from recent bundle snapshots', async ({ page }) => {
     const bundleId = 'pika_h3_flex_ref2va'
@@ -443,27 +408,4 @@ test('real mode sends interpolation model and multiplier', async ({ page }) => {
     expect(requests.at(-1)).toEqual({ mode: 'interpolate', videoId: expect.any(String), model: 'film', multiplier: 3 })
 })
 
-test('real Context Loop uploads source, mask and Ref2V image for one ComfyUI job', async ({ page }) => {
-    const requests = await mockRealApi(page)
-    const video = await makePlayableWebM(page)
-    await toolLink(page, 'Context Loop').click()
-    await expect(page.getByText('Pinned nodes, exact models and queue are ready.')).toBeVisible()
-    await page.getByRole('radio', { name: /Ref2V Masked Video Inpaint/ }).check()
-    await page.locator('#context-loop-source').setInputFiles({ name: 'source.webm', mimeType: 'video/webm', buffer: video })
-    await page.locator('#context-loop-mask').setInputFiles({ name: 'mask.webm', mimeType: 'video/webm', buffer: video })
-    await page.locator('#context-loop-reference').setInputFiles({
-        name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE,
-    })
-    await page.locator('#context-loop-prompt').fill('Replace the white region with a red lantern')
-    await page.getByRole('button', { name: 'Запустить Context Loop' }).click()
-    await expect(page.getByRole('region', { name: 'Результат Context Loop' }).getByLabel('Результат ComfyUI')).toBeVisible({ timeout: 20_000 })
-    await expect.poll(() => requests.length).toBe(1)
-    expect(requests.at(-1)).toEqual(expect.objectContaining({
-        mode: 'context_loop',
-        workflow: 'ref2v_masked_video_inpaint',
-        sourceVideoId: expect.any(String),
-        maskVideoId: expect.any(String),
-        referenceImageId: expect.any(String),
-        prompt: 'Replace the white region with a red lantern',
-    }))
-})
+

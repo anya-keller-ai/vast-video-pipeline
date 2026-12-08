@@ -68,7 +68,7 @@ class TelaPikaArgsTests(unittest.TestCase):
             flag_values(args, "--knots"),
             ["1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0"],
         )
-        self.assertEqual(flag_values(args, "--size"), ["1344x768"])
+        self.assertEqual(flag_values(args, "--size"), ["1280x736"])
         self.assertEqual(flag_values(args, "--frames"), ["124"])
         self.assertEqual(flag_values(args, "--seed"), ["42"])
         self.assertEqual(flag_values(args, "--audio"), ["generate"])
@@ -87,8 +87,8 @@ class TelaPikaArgsTests(unittest.TestCase):
         self.assertEqual(
             flag_values(args, "--ref"),
             [
-                "/in/a.png:1.0322mp",
-                "/in/b.png:1.0322mp",
+                "/in/a.png:0.9421mp",
+                "/in/b.png:0.9421mp",
                 "/in/motion.mp4",
                 "/in/voice.wav",
             ],

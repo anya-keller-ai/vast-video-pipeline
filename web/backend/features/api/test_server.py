@@ -75,23 +75,6 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             response = await self.client.get("/api/readiness")
             self.assertEqual(cast(object, await response.json()), snapshot)
 
-    async def test_context_loop_readiness_uses_selected_pinned_workflow(self) -> None:
-        manager = self.client.app[JOBS_KEY]
-        snapshot: dict[str, object] = {
-            "ready": False,
-            "message": "Missing pinned assets",
-            "missingNodes": ["ImageToMask"],
-            "missingModels": [],
-        }
-        readiness = AsyncMock(return_value=snapshot)
-        with patch.object(manager, "context_loop_readiness", readiness):
-            response = await self.client.get(
-                "/api/context-loop/readiness?workflow=masked_video_inpaint"
-            )
-        self.assertEqual(response.status, 200)
-        self.assertEqual(cast(object, await response.json()), snapshot)
-        readiness.assert_awaited_once_with("masked_video_inpaint")
-
     async def test_open_h3_readiness_passes_route_to_manager(self) -> None:
         manager = self.client.app[JOBS_KEY]
         snapshot: dict[str, object] = {
@@ -139,41 +122,6 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             True,
         )
 
-    async def test_context_loop_job_passes_typed_inputs_to_manager(self) -> None:
-        manager = self.client.app[JOBS_KEY]
-        start = AsyncMock(return_value={"id": "abc", "status": "queued"})
-        body: dict[str, object] = {
-            "mode": "context_loop",
-            "workflow": "ref2v_masked_video_inpaint",
-            "sourceVideoId": "source",
-            "maskVideoId": "mask",
-            "referenceImageId": "reference",
-            "prompt": "Remove the object",
-        }
-        with patch.object(manager, "start_context_loop", start):
-            response = await self.client.post("/api/jobs", json=body)
-        self.assertEqual(response.status, 202)
-        start.assert_awaited_once_with(
-            "ref2v_masked_video_inpaint",
-            "source",
-            "mask",
-            "Remove the object",
-            "reference",
-        )
-
-    async def test_context_loop_job_rejects_unknown_workflow(self) -> None:
-        response = await self.client.post(
-            "/api/jobs",
-            json={
-                "mode": "context_loop",
-                "workflow": "unknown",
-                "sourceVideoId": "source",
-                "maskVideoId": "mask",
-                "prompt": "Remove the object",
-            },
-        )
-        self.assertEqual(response.status, 400)
-
     async def test_model_bundle_status_does_not_start_downloads(self) -> None:
         response = await self.client.get("/api/model-bundles")
         payload = cast(object, await response.json())
@@ -182,7 +130,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         bundle_data = cast(dict[str, object], payload)
         self.assertEqual(bundle_data["activeDownloadBundleId"], None)
         bundles = cast(list[object], bundle_data["bundles"])
-        self.assertEqual(len(bundles), 13)
+        self.assertEqual(len(bundles), 14)
 
     async def test_model_download_requires_explicit_endpoint_action(self) -> None:
         manager = self.client.app[MODEL_BUNDLES_KEY]

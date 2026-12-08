@@ -1,7 +1,8 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
-import { ContextLoopWorkbench } from '../features/context-loop'
 import { ConnectionStatus, createModelBundleController } from '../features/models'
 import { OpenH3Workbench } from '../features/open-h3'
+import { ViggleTool } from '../features/viggle'
+import { FaceRefineTool } from '../features/facerefine'
 import { PikaTool } from '../features/pika'
 import { UpscaleTool, isUpscaleTool } from '../features/upscale'
 import type { UpscaleToolId } from '../features/upscale'
@@ -90,8 +91,9 @@ function App() {
                 <main id="main" class="workspace" aria-label={toolLabel(activeTool())}>
                     <PikaTool active={activeTool() === 'pika'} kicker={groupLabel('pika')} models={models} />
                     <UpscaleTool toolId={upscaleTool()} active={isUpscaleTool(activeTool())} kicker={groupLabel(upscaleTool())} models={models} />
-                    <ContextLoopWorkbench active={activeTool() === 'context-loop'} kicker={groupLabel('context-loop')} models={models} />
                     <OpenH3Workbench active={activeTool() === 'open-h3'} kicker={groupLabel('open-h3')} models={models} />
+                    <ViggleTool active={activeTool() === 'viggle'} kicker={groupLabel('viggle')} models={models} />
+                    <FaceRefineTool active={activeTool() === 'facerefine'} kicker={groupLabel('facerefine')} models={models} />
                 </main>
             </div>
         </div>

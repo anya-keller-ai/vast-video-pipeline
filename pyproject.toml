@@ -12,6 +12,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 88
+# Vendored upstream node pack (Apache-2.0), kept byte-identical to the pinned revision.
+extend-exclude = ["comfy_nodes/viggle_remake"]
 target-version = "py312"
 
 [tool.ruff.lint]

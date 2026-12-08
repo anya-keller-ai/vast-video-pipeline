@@ -135,7 +135,7 @@ class TelaJobTests(unittest.IsolatedAsyncioTestCase):
             .split("\n")
         )
         self.assertIn("render", args)
-        self.assertIn(f"{workspace.image}:1.0322mp", args)
+        self.assertIn(f"{workspace.image}:0.9421mp", args)
         prompt_arg = args[args.index("--prompt") + 1]
         self.assertTrue(prompt_arg.startswith("@"))
         # The prompt file is a derived input and is removed after the render.

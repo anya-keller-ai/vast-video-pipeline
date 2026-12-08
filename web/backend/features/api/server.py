@@ -21,9 +21,8 @@ from ...platform.uploads import (
     InsufficientStorageError,
     UploadStore,
 )
-from ..context_loop import WORKFLOW_FILES, ContextLoopWorkflow
 from ..h3 import H3_DEFAULT_RESOLUTION, H3_RESOLUTIONS, GuideRequest
-from ..jobs import JobManager, JobNotReadyError, JobRequestError
+from ..jobs import JobManager, JobNotReadyError, JobRequestError, ViggleRequestFields
 from ..model_bundles import ModelBundleError, ModelBundleManager
 from ..open_h3 import open_h3_workflow_path
 from ..pika import (
@@ -33,6 +32,7 @@ from ..pika import (
 )
 from ..readiness import ReadinessManager
 from ..tela import COMFYUI_ENGINE, PIKA_ENGINES
+from ..viggle import VIGGLE_ENGINE_COMFYUI, VIGGLE_RESOLUTIONS
 
 SETTINGS_KEY = web.AppKey("settings", Settings)
 READINESS_KEY = web.AppKey("readiness", ReadinessManager)
@@ -84,7 +84,6 @@ def create_app(settings: Settings) -> web.Application:
     _ = app.router.add_post("/api/readiness/start", start_readiness)
     _ = app.router.add_post("/api/readiness/cancel", cancel_readiness)
     _ = app.router.add_get("/api/model-bundles", get_model_bundles)
-    _ = app.router.add_get("/api/context-loop/readiness", get_context_loop_readiness)
     _ = app.router.add_get("/api/open-h3/readiness", get_open_h3_readiness)
     _ = app.router.add_get("/api/open-h3/workflows/{route}", download_open_h3_workflow)
     _ = app.router.add_post(
@@ -159,17 +158,6 @@ async def cancel_readiness(request: web.Request) -> web.Response:
 
 async def get_model_bundles(request: web.Request) -> web.Response:
     return web.json_response(await request.app[MODEL_BUNDLES_KEY].snapshot())
-
-
-async def get_context_loop_readiness(request: web.Request) -> web.Response:
-    require_real(request)
-    workflow_value = request.query.get("workflow")
-    if workflow_value not in WORKFLOW_FILES:
-        raise ValueError("Укажите допустимый Context Loop workflow.")
-    workflow = cast(ContextLoopWorkflow, workflow_value)
-    return web.json_response(
-        await request.app[JOBS_KEY].context_loop_readiness(workflow)
-    )
 
 
 async def get_open_h3_readiness(request: web.Request) -> web.Response:
@@ -285,28 +273,7 @@ async def start_job(request: web.Request) -> web.Response:
         raise ValueError("Job body must be a JSON object.")
     manager = request.app[JOBS_KEY]
     mode = payload.get("mode")
-    if mode == "context_loop":
-        workflow_value = payload.get("workflow")
-        source_video_id = payload.get("sourceVideoId")
-        mask_video_id = payload.get("maskVideoId")
-        prompt = payload.get("prompt")
-        reference_image_id = payload.get("referenceImageId")
-        if workflow_value not in WORKFLOW_FILES:
-            raise ValueError("Укажите допустимый Context Loop workflow.")
-        if not isinstance(source_video_id, str) or not isinstance(mask_video_id, str):
-            raise ValueError("Context Loop требует sourceVideoId и maskVideoId.")
-        if not isinstance(prompt, str):
-            raise ValueError("Context Loop prompt должен быть строкой.")
-        if reference_image_id is not None and not isinstance(reference_image_id, str):
-            raise ValueError("referenceImageId должен быть строкой или null.")
-        result = await manager.start_context_loop(
-            cast(ContextLoopWorkflow, workflow_value),
-            source_video_id,
-            mask_video_id,
-            prompt,
-            reference_image_id,
-        )
-    elif mode == "open_h3":
+    if mode == "open_h3":
         route = payload.get("route")
         source_video_id = payload.get("sourceVideoId")
         prompt = payload.get("prompt", "")
@@ -406,6 +373,58 @@ async def start_job(request: web.Request) -> web.Response:
                 "Interpolation requires video id, model key and integer multiplier."
             )
         result = await manager.start_interpolation(video, model_key, multiplier)
+    elif mode == "facerefine":
+        video = payload.get("videoId")
+        character = payload.get("characterId")
+        prompt = payload.get("prompt")
+        seed = payload.get("seed", 0)
+        if not isinstance(video, str) or not isinstance(character, str):
+            raise ValueError("FaceRefine requires videoId and characterId.")
+        if not isinstance(prompt, str):
+            raise ValueError("FaceRefine prompt must be text.")
+        if not isinstance(seed, int) or isinstance(seed, bool):
+            raise ValueError("FaceRefine seed must be an integer.")
+        result = await manager.start_facerefine(video, character, prompt, seed)
+    elif mode == "viggle":
+        video = payload.get("videoId")
+        viggle_mode = payload.get("viggleMode")
+        engine = payload.get("engine", VIGGLE_ENGINE_COMFYUI)
+        if not isinstance(engine, str):
+            raise ValueError("Viggle engine must be text.")
+        refs = payload.get("refIds")
+        resolution = payload.get("resolution")
+        frames = payload.get("frames")
+        seed = payload.get("seed", 0)
+        prompt = payload.get("prompt")
+        pins = payload.get("pins", [])
+        if not isinstance(video, str) or not isinstance(viggle_mode, str):
+            raise ValueError("Viggle requires a video id and a swap or edit mode.")
+        if not isinstance(refs, list) or not all(
+            isinstance(item, str) for item in refs
+        ):
+            raise ValueError("Viggle refIds must be an array of image ids.")
+        if not isinstance(resolution, str) or resolution not in VIGGLE_RESOLUTIONS:
+            raise ValueError("Viggle resolution must be 832x480 or 1344x768.")
+        if not isinstance(frames, int) or isinstance(frames, bool):
+            raise ValueError("Viggle frames must be an integer.")
+        if not isinstance(seed, int) or isinstance(seed, bool):
+            raise ValueError("Viggle seed must be an integer.")
+        if not isinstance(prompt, str):
+            raise ValueError("Viggle prompt must be text.")
+        if not isinstance(pins, list) or not all(
+            isinstance(item, int) and not isinstance(item, bool) for item in pins
+        ):
+            raise ValueError("Viggle pins must be an array of frame indices.")
+        width, height = VIGGLE_RESOLUTIONS[resolution]
+        fields = ViggleRequestFields(
+            width=width,
+            height=height,
+            frames=frames,
+            seed=seed,
+            prompt=prompt,
+            pins=tuple(pins),
+        )
+        result = await manager.start_viggle(viggle_mode, engine, video, refs, fields)
     elif mode == "relayvsr":
         video = payload.get("videoId")
         scale = payload.get("scale")

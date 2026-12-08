@@ -6,19 +6,10 @@ from typing import cast
 
 from ...platform.config import PROJECT_ROOT
 from ...platform.model_registry import ModelRegistry, load_model_registry
-from ..context_loop import (
-    WORKFLOW_FILES,
-    ContextLoopWorkflow,
-    load_context_loop_workflow,
-)
 from ..open_h3 import ROUTES, OpenH3Route, load_open_h3_workflow
 
 MODEL_MANIFEST_PATH = PROJECT_ROOT / "config" / "models.lock.json"
 MODEL_SUFFIXES = (".safetensors", ".pth")
-CONTEXT_LOOP_BUNDLES: dict[ContextLoopWorkflow, str] = {
-    "masked_video_inpaint": "context_loop_masked_video_inpaint",
-    "ref2v_masked_video_inpaint": "context_loop_ref2v_masked_video_inpaint",
-}
 OPEN_H3_BUNDLES: dict[OpenH3Route, str] = {
     "nvidia_regenerate_2k": "nvidia_regenerate_2k",
     "open_h3_ic_2k": "open_h3_ic",
@@ -55,15 +46,6 @@ def _bundle_model_filenames(registry: ModelRegistry, bundle_id: str) -> set[str]
 class RouteModelBundleTests(unittest.TestCase):
     def setUp(self) -> None:
         self.registry = load_model_registry(MODEL_MANIFEST_PATH)
-
-    def test_context_loop_bundles_match_pinned_workflow_models(self) -> None:
-        self.assertEqual(set(CONTEXT_LOOP_BUNDLES), set(WORKFLOW_FILES))
-        for workflow, bundle_id in CONTEXT_LOOP_BUNDLES.items():
-            with self.subTest(workflow=workflow):
-                workflow_data = load_context_loop_workflow(workflow)
-                expected = _workflow_model_filenames(workflow_data)
-                actual = _bundle_model_filenames(self.registry, bundle_id)
-                self.assertEqual(actual, expected)
 
     def test_h3_regenerate_bundles_match_each_pinned_route(self) -> None:
         self.assertEqual(set(OPEN_H3_BUNDLES), set(ROUTES))

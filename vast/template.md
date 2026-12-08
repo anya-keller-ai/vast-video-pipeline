@@ -5,7 +5,7 @@
 ## Идентификация
 
 - Имя: `H3 Video Pipeline — RTX 3090/4090`
-- Описание: `ComfyUI и мастерская MiniMax H3 (Pika, RelayVSR, Context Loop, H3 Regenerate) на одной GPU`
+
 - Видимость template: приватный
 
 ## Docker

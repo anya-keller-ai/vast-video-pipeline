@@ -55,7 +55,7 @@ const REALISM_STRENGTHS: Record<RealismChoice, RealismStrength | null> = { off: 
 
 const MODE_OPTIONS = [
     { value: 'new', title: 'Новое видео', description: 'Генерация с нуля по промту и референсам.' },
-    { value: 'refine', title: 'Черновик → полный размер', description: 'Готовый MP4 поднимается до 1344×768 и уточняется Pika. Длительность и звук берутся из файла.' },
+    { value: 'refine', title: 'Черновик → полный размер', description: 'Готовый MP4 поднимается до 1280×736 и уточняется Pika. Длительность и звук берутся из файла.' },
 ] as const
 
 function rejectionText(rejected: readonly { name: string; reason: string }[]): string | null {
@@ -476,7 +476,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
                             </For>
                         </select>
                         <p id="generation-resolution-help" class="field__help">
-                            {refine() ? 'Итоговый размер уточнения — 1344×768.' : 'Черновик в 4,8 раза меньше по пикселям: быстрее и легче по памяти, удобен для проверки промта. Шаги и LoRA не меняются.'}
+                            {refine() ? 'Итоговый размер уточнения — 1280×736.' : 'Черновик в 4,8 раза меньше по пикселям: быстрее и легче по памяти, удобен для проверки промта. Шаги и LoRA не меняются.'}
                         </p>
                     </div>
                     <div class="field">

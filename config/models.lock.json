@@ -82,6 +82,19 @@
             "loader": "comfyui-lora"
         },
         {
+            "id": "pika_h3_flex_fl2va_lora",
+            "repository": "Pika-Labs/Pika-H3-Flex",
+            "revision": "3ff166447d5edb1406107ab8370c42000ce173e4",
+            "source": "comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors",
+            "target": "loras/pika_h3_flex_fl2va_comfy_bf16.safetensors",
+            "bytes": 1956172176,
+            "sha256": "68783e6447696ec365d13c0554941e070bee4cfea13c37da52498ec4f9a53f89",
+            "required": false,
+            "license_review": "MiniMax H3 Community License Agreement; проверить условия перед коммерческим использованием.",
+            "format": "safetensors-bf16-lora",
+            "loader": "comfyui-lora"
+        },
+        {
             "id": "h3_realism_people_lora",
             "repository": "fal/MiniMax-H3-Realism-People-LoRA",
             "revision": "039cc8579d7aa357a882d7f4111b25da4f72dccc",
@@ -158,6 +171,32 @@
             "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
             "format": "safetensors-int8-convrot",
             "loader": "comfyui-distorch-unet"
+        },
+        {
+            "id": "viggle_remake_swap_int8",
+            "repository": "Viggle/Viggle-Remake",
+            "revision": "7e5be143702dd53b9154482de673b8519ed2d4d6",
+            "source": "int8/viggle_remake_swap_pruned_int8_convrot.safetensors",
+            "target": "diffusion_models/viggle_remake_swap_pruned_int8_convrot.safetensors",
+            "bytes": 20970379616,
+            "sha256": "7ba8cf79f8f09944f743f99b69d85300a70a4bc9493156cb1fff3a68a9716a47",
+            "required": false,
+            "license_review": "MiniMax H3 Community License (веса Model Derivative MiniMax H3); код узлов Apache-2.0; карточка требует указывать «Powered by Viggle Remake».",
+            "format": "safetensors-int8-convrot",
+            "loader": "comfyui"
+        },
+        {
+            "id": "viggle_remake_edit_int8",
+            "repository": "Viggle/Viggle-Remake",
+            "revision": "7e5be143702dd53b9154482de673b8519ed2d4d6",
+            "source": "int8/viggle_remake_edit_pruned_int8_convrot.safetensors",
+            "target": "diffusion_models/viggle_remake_edit_pruned_int8_convrot.safetensors",
+            "bytes": 20970379616,
+            "sha256": "ff13b0b61d1e0e702e21de6a2bbc284b9e0006a31f3cd047daec303dab6b3155",
+            "required": false,
+            "license_review": "MiniMax H3 Community License (веса Model Derivative MiniMax H3); код узлов Apache-2.0; карточка требует указывать «Powered by Viggle Remake».",
+            "format": "safetensors-int8-convrot",
+            "loader": "comfyui"
         },
         {
             "id": "h3_text_encoder_nvfp4_awq",
@@ -327,6 +366,32 @@
             "revision": "202c35eb0a5bb64b7017d5a09ea9acea87b7a081",
             "format": "safetensors-fp32",
             "loader": "comfyui-vae"
+        },
+        {
+            "id": "face_yolov8m",
+            "repository": "Bingsu/adetailer",
+            "revision": "main",
+            "source": "face_yolov8m.pt",
+            "target": "ultralytics/bbox/face_yolov8m.pt",
+            "bytes": 52026019,
+            "sha256": "717923c19b3f4bbf5250b728f1fa6b2cb72a33aed1d236ea9caf0e21ad943e5f",
+            "required": false,
+            "license_review": "Проверить лицензию карточки Bingsu/adetailer перед коммерческим использованием.",
+            "format": "pytorch-pt",
+            "loader": "ultralytics"
+        },
+        {
+            "id": "person_yolov8m_seg",
+            "repository": "Bingsu/adetailer",
+            "revision": "main",
+            "source": "person_yolov8m-seg.pt",
+            "target": "ultralytics/segm/person_yolov8m-seg.pt",
+            "bytes": 54827683,
+            "sha256": "c8ab26f517173b1fe8342d336a09f443eb61cb08dcbfc78d53fff4c2547ae81e",
+            "required": false,
+            "license_review": "Проверить лицензию карточки Bingsu/adetailer и Ultralytics перед коммерческим использованием.",
+            "format": "pytorch-pt",
+            "loader": "ultralytics"
         }
     ],
     "bundles": [
@@ -433,34 +498,6 @@
             ]
         },
         {
-            "id": "context_loop_masked_video_inpaint",
-            "title": "Context Loop · Masked Video Inpaint",
-            "assets": [
-                "h3_diffusion_fl2va_pruned_int8",
-                "h3_text_encoder_int8",
-                "h3_video_vae",
-                "h3_audio_vae"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "masked_video_inpaint"
-            ]
-        },
-        {
-            "id": "context_loop_ref2v_masked_video_inpaint",
-            "title": "Context Loop · Ref2V Masked Video Inpaint",
-            "assets": [
-                "h3_diffusion_ref2va_pruned_int8",
-                "h3_text_encoder_int8",
-                "h3_video_vae",
-                "h3_audio_vae"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "ref2v_masked_video_inpaint"
-            ]
-        },
-        {
             "id": "nvidia_regenerate_2k",
             "title": "H3 Regenerate · NVIDIA 2K",
             "assets": [
@@ -555,6 +592,68 @@
                 "VSRDecode",
                 "CreateVideo",
                 "SaveVideo"
+            ]
+        },
+        {
+            "id": "viggle_remake_swap",
+            "title": "Viggle Remake · swap",
+            "assets": [
+                "viggle_remake_swap_int8",
+                "h3_text_encoder_int8",
+                "h3_video_vae",
+                "h3_audio_vae"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "viggle_remake_swap"
+            ],
+            "execution_enabled": true,
+            "required_nodes": [
+                "RemakeConditioning",
+                "RemakeKeyframeUntil",
+                "RemakeNoise"
+            ]
+        },
+        {
+            "id": "viggle_remake_edit",
+            "title": "Viggle Remake · edit",
+            "assets": [
+                "viggle_remake_edit_int8",
+                "h3_text_encoder_int8",
+                "h3_video_vae",
+                "h3_audio_vae"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "viggle_remake_edit"
+            ],
+            "execution_enabled": true,
+            "required_nodes": [
+                "RemakeConditioning",
+                "RemakeKeyframeUntil",
+                "RemakeNoise"
+            ]
+        },
+        {
+            "id": "facerefine",
+            "title": "Исправление лиц (FaceRefine)",
+            "assets": [
+                "face_yolov8m",
+                "h3_video_vae",
+                "h3_audio_vae",
+                "h3_text_encoder_int8",
+                "h3_diffusion_ref2v_int8",
+                "person_yolov8m_seg",
+                "pika_h3_flex_fl2va_lora"
+            ],
+            "runtime": "comfyui",
+            "workflows": [
+                "facerefine"
+            ],
+            "execution_enabled": false,
+            "execution_blocked_reason": "Вкладка исправления лиц ещё не подключена.",
+            "required_nodes": [
+                "H3 Face Track + Crop"
             ]
         }
     ]

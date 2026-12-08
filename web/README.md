@@ -1,6 +1,5 @@
 # Видеомастерская
 
-SolidJS + Tailwind CSS v4 + `tailwind-variants`, светлая тема. Пять инструментов в боковой навигации с ссылками `#<id>`: «Создание» (Pika H3 Flex), «Улучшение видео» (RelayVSR ×2/×4, Повышение FPS) и «Перерисовка H3» (Context Loop, H3 Regenerate). Каждый инструмент: слева форма из нумерованных шагов и панель запуска с причиной блокировки, справа карточки «Модели» и «Результат». Вкладки MiniMax H3, MiniMax H3 Turbo и старый Fun ControlNet удалены вместе с режимом `mode=generation` и Turbo LoRA во фронтенде и backend и с комплектом `h3_turbo`. `ReadinessManager` (`/api/readiness/*`, запуск ComfyUI) и комплект `h3_base` остаются: их используют автозапуск, Context Loop и H3 Regenerate.
 
 ## Локальный mock
 
@@ -29,7 +28,6 @@ HTTP слушает только loopback. `/api/config` раскрывает т
 
 ## Реальные операции
 
-- Manifest содержит lock-listed assets и bundles для H3 Base, Pika H3 Flex (полная и pruned), RelayVSR ×2/×4, интерполяции, двух Context Loop workflows, NVIDIA Regenerate 2K, Open-H3 IC 2K/4K и latent upscale 2K→4K. `h3_base` — служебный комплект без своей вкладки: его требуют jobs Context Loop и H3 Regenerate. Context Loop и H3 Regenerate показывают bundle выбранного workflow/маршрута; общие файлы переиспользуются без копирования.
 - Открытие страницы и переключение вкладок не запускают transfer. Только кнопка «Загрузить этот комплект» создаёт downloader; повторный клик не запускает параллельный процесс. Progress и active SHA verification опрашиваются только пока операция действительно активна.
 - `ready` означает точный размер и SHA-256 из manifest. Скачивание адресовано pinned repository revision и точным lock-listed paths; неизвестный формат не передаётся в loader.
 - Hugging Face Xet включён по умолчанию; `HF_XET_HIGH_PERFORMANCE=1` просит клиент эффективнее использовать доступные CPU/disk/network. Это не гарантирует скорость источника/CDN. `HF_HUB_DISABLE_XET=1` оставлен явным fallback; прогресс UI берётся из текущих байтов/CLI.
@@ -101,14 +99,6 @@ Backend направляет workflow только в loopback ComfyUI. Readines
 
 Не подтверждены применимость MiniMax H3 Community License в территории пользователя, самостоятельные условия LMS Sharp/IC LoRA и checkpoint LBH latent upscaler. По решению Ани эти пункты не блокируют запуск: readiness показывает их как предупреждение, а запуск требует галочки подтверждения в форме. Недостающие узлы, модели и несовместимые схемы по-прежнему блокируют. Загрузка узлов на ComfyUI 8c0b9b2e и GPU-качество не проверялись.
 
-## Context Loop — masked video inpaint
-
-- Отдельная вкладка запускает один ComfyUI job на базе pinned upstream workflow `Masked Video Inpaint` или `Ref2V Masked Video Inpaint`. Plan/Review/Checkpoint/Resume/Assemble остаются функциями upstream Context Loop nodes; веб-интерфейс не реализует отдельный планировщик.
-- Входы: исходное видео, синхронный mask-video и промт; режим Ref2V дополнительно требует изображение. Белое в маске означает генерацию/замену, чёрное — сохранение исходника. Веб-мастерская не рисует и не перекрашивает маску.
-- До отправки ComfyUI prompt backend проверяет одинаковые размеры, FPS и число кадров source/mask, наличие audio track в source, H3 grid после приведения к 24 FPS (`17k+5`) и ограничения окон (175–362 кадров, overlap 39). Черно-белую семантику маски пользователь обеспечивает сам.
-- `GET /api/context-loop/readiness?workflow=masked_video_inpaint` показывает readiness; `POST /api/jobs` принимает `mode=context_loop`, `workflow`, `sourceVideoId`, `maskVideoId`, `referenceImageId` (nullable) и `prompt`. Проверяются точные node classes и filenames из `/object_info`; busy/unknown очередь блокирует job. Для каждого workflow доступен отдельный model bundle; загрузка начинается только по явной кнопке, `h3_base` не подменяет pruned-модели.
-- `Masked Video Inpaint` требует `minimax_h3_fl2va_pruned_int8_convrot.safetensors`; `Ref2V Masked Video Inpaint` требует `minimax_h3_ref2va_pruned_int8_convrot.safetensors`. Оба также требуют `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`, `minimax_h3_video_vae_fp16.safetensors` и `minimax_h3_audio_vae_fp32.safetensors`. `h3_base` не считается заменой.
-- Используются неизменённые pinned GPL-3.0 workflow/nodes с attribution в [`workflows/context-loop/UPSTREAM.md`](../workflows/context-loop/UPSTREAM.md). Пока нет GPU smoke-test: локальные unit и mocked E2E не подтверждают качество или реальную работу моделей.
 
 ## Статус workflow
 
@@ -149,6 +139,22 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 - Исправлен readiness progress: Hugging Face Hub 1.32 создаёт process-unique `.incomplete`; устаревший более крупный partial не должен маскировать свежий активный. Regression фиксирует большой stale и меньший active partial. Скриншот и JSON сверки UI/API лежат в `outputs/workbench-checks/2026-10-06/ui-progress-counter.png` и `.json`.
 - ComfyUI не перезапускался, публичные порты и новые инстансы не создавались. После согласованного уточнения настройки 5–15 секунд, fixed 1344×768 и Turbo LoRA реализованы локально; 52 backend tests, 18 frontend tests, 5 E2E, Ruff, basedpyright, ESLint, typecheck и build проходят. Текущий удалённый `current` всё ещё указывает на предыдущий release `20261006T181433Z-269e2987`: новая сборка не была staged/deployed, потому что SSH `root@83.233.229.248:28698` и старый local forward получили `Connection refused`. Отдельный real no-LoRA/20-step GPU output ещё не проверен. Readiness, прежние GPU/media results и локальная regression сводка лежат в ignored `outputs/workbench-checks/2026-10-06/`; smoke helper для возобновления — `h3-no-lora-smoke.mjs`. Приёмка Аней остаётся открытой; коммитов нет.
 
+## Исправление лиц (FaceRefine)
+
+- Вкладка «Перерисовка» → «Исправление лиц». Вход: видео и кадр персонажа, промт клипа, seed. Звук сохраняется.
+- Пакет `Carasibana/ComfyUI-H3-FaceRefine` @ `d8521d14` (MIT) и Impact Pack @ `ae36fec6` (GPL-3.0) — в образе. Пример графа: `workflows/facerefine/H3_Face_Refine_Auto_Select.json`.
+- Граф перенастроен под Pika H3 FL2VA: LoRA `pika_h3_flex_fl2va`, сэмплер `lcm`, 6 шагов, денойз 0.4. Выбор лица — `largest_face`, поэтому insightface не нужна.
+- Модели: детектор лица `face_yolov8m.pt` и сегментация человека `person_yolov8m-seg.pt` (Bingsu/adetailer), int8 FL2VA, текстовый энкодер int8, VAE.
+- API: `POST /api/jobs` с `mode=facerefine`, `videoId`, `characterId`, `prompt`, `seed`.
+- Не проверено на GPU: конвертация графа по `object_info`, качество при `lcm` с 6 шагами, получение результата из узла `VHS_VideoCombine`, загрузка узлов в ComfyUI 8c0b9b2e.
+
+## Viggle Remake
+
+- Вкладка «Перерисовка» → «Viggle Remake»: режимы swap (замена людей) и edit (всё остальное), 1–4 референса (<Picture N>), pin-кадры по одному на референс, длина 90–345 кадров по сетке 17n+5, seed и промт в шестисекционном формате. Кнопка «Вставить шаблон» кладёт каркас из примеров Viggle.
+- Веса: int8-файлы Viggle (LoRA уже вшита), по 21 ГБ на режим, `viggle_remake_{swap,edit}`. Текстовый энкодер и VAE — общие с H3.
+- Движок: ComfyUI (граф из pinned workflow `workflows/viggle-remake/`) или Tela (`--preset viggle-remake --remake on`). 1344×768 доступно только в Tela; ComfyUI ограничен короткой стороной 736.
+- Не проверено на GPU: запуск, качество и совместимость int8 с узлами ComfyUI-Viggle-Remake.
+
 ## Pika: движок Tela
 
 - В шаге «Параметры» Pika выбор «Движок: ComfyUI / Tela», по умолчанию ComfyUI. API — поле `engine` режима `pika`: `comfyui` или `tela`; `tela` вместе с `guides` или `draftToFull` даёт 400.
@@ -184,13 +190,6 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 - Граф строит цепочку из одного `MiniMaxH3AddGuide` на каждый загруженный стоп-кадр; фиксированного лимита на 4 узла нет.
 - Не проверено на GPU и на живом ComfyUI (`/object_info`): работа узла с INT8-моделью, Pika LoRA и референсами; сколько якорей модель держит без артефактов.
 
-## Context Loop upstream assets
-
-- Старый Fun ControlNet режим удалён из web-workbench и `POST /api/jobs`. Context Loop теперь запускается отдельной вкладкой через Workbench API; полный Plan/Review, retry, checkpoint, resume и Assemble остаются в upstream nodes.
-- Используются pins `ethanfel/ComfyUI-MiniMaxH3-Context-Loop` (`43afeffcc570beb5f7382593e79e4b211c7e02f6`) и обязательная GPL-3.0 зависимость MultiRef (`seitanism/ComfyUI-H3-Motion-Context-MultiRef`, `361624fb406b63eb6694442eac6c895fc1533a70`). Лицензия и attribution: [`workflows/context-loop/UPSTREAM.md`](../workflows/context-loop/UPSTREAM.md).
-- Pinned workflow: [Masked Video Inpaint](../workflows/context-loop/Masked%20Video%20Inpaint%20-%20MiniMax%20H3%200.6.json) и [Ref2V Masked Video Inpaint](../workflows/context-loop/Ref2V%20Masked%20Video%20Inpaint%20-%20MiniMax%20H3%200.6.json). H3 mask semantics: белое генерируется, чёрное сохраняет source.
-- Для этих workflows требуются точные pruned UNET-модели, указанные в разделе Context Loop выше; `h3_base` не является автоматической заменой. Pika H3 Flex/LCM остаётся отдельным workflow, совместимость не заявляется.
-- Узлы закреплены в Dockerfile/lock, но текущий процесс ComfyUI не перезапускался и GPU smoke-test не проводился. Live activation требует отдельного согласования Ани, проверки очереди и безопасного restart.
 
 ## Загрузка весов
 

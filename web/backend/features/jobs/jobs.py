@@ -27,13 +27,12 @@ from ...platform.comfy import (
 )
 from ...platform.config import Settings
 from ...platform.media import count_video_frames, normalize_reference_video, probe_video
+from ...platform.model_registry import model_filename
 from ...platform.uploads import UploadedFile, UploadStore
-from ..context_loop import (
-    ContextLoopWorkflow,
-    ContextLoopWorkflowError,
-    build_context_loop_prompt,
-    canonical_frame_count,
-    inspect_context_loop_readiness,
+from ..facerefine import (
+    FACEREFINE_OUTPUT_NODE,
+    FaceRefineRequest,
+    build_facerefine_ui_workflow,
 )
 from ..frame_interpolation import (
     INTERPOLATION_BUNDLE_ID,
@@ -59,6 +58,7 @@ from ..open_h3 import (
     open_h3_frame_count_error,
     route_bundle_id,
     route_spec,
+    workflow_to_prompt,
 )
 from ..pika import (
     PIKA_DEFAULT_MODEL_VARIANT,
@@ -83,9 +83,18 @@ from ..tela import (
     tela_prompt_text,
     tela_status_line,
 )
+from ..viggle import (
+    VIGGLE_ENGINE_TELA,
+    VIGGLE_INT8_ASSET,
+    ViggleModelFiles,
+    ViggleRequest,
+    build_tela_viggle_args,
+    build_viggle_comfy_prompt,
+)
 
 JobMode = Literal[
-    "context_loop",
+    "facerefine",
+    "viggle",
     "pika",
     "interpolate",
     "open_h3",
@@ -110,6 +119,16 @@ class JobNotReadyError(JobRequestError):
 
 
 @dataclass(slots=True)
+class ViggleRequestFields:
+    width: int
+    height: int
+    frames: int
+    seed: int
+    prompt: str
+    pins: tuple[int, ...]
+
+
+@dataclass
 class WorkbenchJob:
     id: str
     mode: JobMode
@@ -348,39 +367,6 @@ class JobManager:
             self._cleanup_inputs({file.id for file in uploaded}, derived_paths)
             raise
 
-    async def context_loop_readiness(
-        self, workflow: ContextLoopWorkflow
-    ) -> dict[str, object]:
-        _, missing_nodes, missing_models, error = await self._context_loop_preflight(
-            workflow
-        )
-        if error is None:
-            try:
-                queue = await self._comfy.queue()
-            except ComfyUIError:
-                error = "Не удалось проверить очередь ComfyUI; запуск заблокирован."
-            else:
-                for key in ("queue_running", "queue_pending"):
-                    value = queue.get(key)
-                    if not isinstance(value, list):
-                        error = (
-                            "ComfyUI вернул неполную очередь; запуск "
-                            "безопасно заблокирован."
-                        )
-                        break
-                    if value:
-                        error = "GPU занят текущей или внешней ComfyUI-задачей."
-                        break
-        ready = error is None
-        return {
-            "ready": ready,
-            "message": error
-            or "Pinned Context Loop узлы и точные H3-модели доступны; очередь "
-            "проверится повторно перед запуском.",
-            "missingNodes": list(missing_nodes),
-            "missingModels": list(missing_models),
-        }
-
     async def open_h3_readiness(self, route: str) -> dict[str, object]:
         _, inspection, error = await self._open_h3_preflight(route)
         if error is None:
@@ -410,123 +396,6 @@ class JobManager:
             "schemaIssues": list(inspection.schema_issues) if inspection else [],
             "licenseIssues": list(inspection.license_issues) if inspection else [],
         }
-
-    async def start_context_loop(
-        self,
-        workflow: ContextLoopWorkflow,
-        source_video_id: str,
-        mask_video_id: str,
-        prompt: str,
-        reference_image_id: str | None,
-    ) -> dict[str, object]:
-        async with self._submit_lock:
-            return await self._start_context_loop(
-                workflow,
-                source_video_id,
-                mask_video_id,
-                prompt,
-                reference_image_id,
-            )
-
-    async def _start_context_loop(
-        self,
-        workflow: ContextLoopWorkflow,
-        source_video_id: str,
-        mask_video_id: str,
-        prompt: str,
-        reference_image_id: str | None,
-    ) -> dict[str, object]:
-        object_info, _, _, preflight_error = await self._context_loop_preflight(
-            workflow
-        )
-        if preflight_error is not None or object_info is None:
-            raise JobNotReadyError(
-                preflight_error or "Не удалось проверить Context Loop workflow."
-            )
-        await self._require_gpu_idle()
-        if source_video_id == mask_video_id:
-            raise JobRequestError(
-                "Исходное видео и mask-video должны быть разными файлами."
-            )
-        if workflow == "ref2v_masked_video_inpaint" and reference_image_id is None:
-            raise JobRequestError("Для Ref2V загрузите изображение-референс.")
-        if workflow == "masked_video_inpaint" and reference_image_id is not None:
-            raise JobRequestError(
-                "Изображение-референс доступно только в режиме Ref2V."
-            )
-
-        uploaded: list[UploadedFile] = []
-        try:
-            source = self._get_uploaded_file(source_video_id, "video")
-            uploaded.append(source)
-            mask = self._get_uploaded_file(mask_video_id, "video")
-            uploaded.append(mask)
-            reference = (
-                self._get_uploaded_file(reference_image_id, "image")
-                if reference_image_id is not None
-                else None
-            )
-            if reference is not None:
-                uploaded.append(reference)
-
-            source_metadata = await probe_video(source.path)
-            mask_metadata = await probe_video(mask.path)
-            if (
-                source_metadata.width != mask_metadata.width
-                or source_metadata.height != mask_metadata.height
-            ):
-                raise JobRequestError(
-                    "Исходное видео и mask-video должны иметь одинаковые размеры кадра."
-                )
-            if not math.isclose(
-                source_metadata.frame_rate,
-                mask_metadata.frame_rate,
-                rel_tol=0.0,
-                abs_tol=0.001,
-            ):
-                raise JobRequestError(
-                    "FPS исходного видео и mask-video должны совпадать."
-                )
-            source_frames = await count_video_frames(source.path)
-            mask_frames = await count_video_frames(mask.path)
-            if source_frames != mask_frames:
-                raise JobRequestError(
-                    "Число кадров исходного видео и mask-video должно совпадать."
-                )
-            if not source_metadata.has_audio:
-                raise JobRequestError(
-                    "Текущий pinned workflow требует аудиодорожку в исходном видео."
-                )
-
-            job_id = uuid.uuid4().hex
-            run_name = f"context_loop_{job_id}"
-            try:
-                comfy_prompt = build_context_loop_prompt(
-                    workflow,
-                    object_info,
-                    source.filename,
-                    mask.filename,
-                    prompt,
-                    source_metadata.frame_rate,
-                    canonical_frame_count(source_frames, source_metadata.frame_rate),
-                    run_name,
-                    reference.filename if reference is not None else None,
-                    frame_width=source_metadata.width,
-                    frame_height=source_metadata.height,
-                )
-            except ContextLoopWorkflowError as error:
-                raise JobRequestError(str(error)) from error
-            return await self._submit(
-                job_id,
-                "context_loop",
-                comfy_prompt,
-                {file.id for file in uploaded},
-                [],
-                "h3_base",
-            )
-        except Exception:
-            self._cleanup_inputs({file.id for file in uploaded}, [])
-            raise
 
     async def start_open_h3(
         self,
@@ -638,6 +507,155 @@ class JobManager:
             )
         except Exception:
             self._cleanup_inputs({video.id}, [])
+            raise
+
+    async def start_viggle(
+        self,
+        mode: str,
+        engine: str,
+        source_id: str,
+        reference_ids: list[str],
+        fields: ViggleRequestFields,
+    ) -> dict[str, object]:
+        async with self._submit_lock:
+            return await self._start_viggle(
+                mode, engine, source_id, reference_ids, fields
+            )
+
+    async def start_facerefine(
+        self,
+        video_id: str,
+        character_id: str,
+        prompt: str,
+        seed: int,
+    ) -> dict[str, object]:
+        async with self._submit_lock:
+            return await self._start_facerefine(video_id, character_id, prompt, seed)
+
+    async def _start_facerefine(
+        self,
+        video_id: str,
+        character_id: str,
+        prompt: str,
+        seed: int,
+    ) -> dict[str, object]:
+        bundle_id = "facerefine"
+        await self._require_ready(bundle_id)
+        await self._require_gpu_idle()
+        video = self._get_uploaded_file(video_id, "video")
+        character = self._get_uploaded_file(character_id, "image")
+        job_id = uuid.uuid4().hex
+        uploaded = {video.id, character.id}
+        try:
+            request = FaceRefineRequest(
+                video_path=str(video.path),
+                character_filename=character.filename,
+                prompt=prompt,
+                seed=seed,
+                output_prefix=f"video/FaceRefined/{job_id}",
+                diffusion_model=model_filename("h3_diffusion_fl2va_pruned_int8"),
+                text_encoder=model_filename("h3_text_encoder_int8"),
+                video_vae=model_filename("h3_video_vae"),
+                audio_vae=model_filename("h3_audio_vae"),
+                lora=model_filename("pika_h3_flex_fl2va_lora"),
+            )
+            ui_workflow = build_facerefine_ui_workflow(request)
+        except ValueError as error:
+            self._cleanup_inputs(uploaded, [])
+            raise JobRequestError(str(error)) from error
+        try:
+            object_info = await self._comfy.object_info()
+            workflow = workflow_to_prompt(ui_workflow, object_info)
+        except (ComfyUIError, OpenH3WorkflowError) as error:
+            self._cleanup_inputs(uploaded, [])
+            raise JobRequestError(str(error)) from error
+        return await self._submit(
+            job_id, "facerefine", workflow, uploaded, [], bundle_id
+        )
+
+    async def _start_viggle(
+        self,
+        mode: str,
+        engine: str,
+        source_id: str,
+        reference_ids: list[str],
+        fields: ViggleRequestFields,
+    ) -> dict[str, object]:
+        bundle_id = f"viggle_remake_{mode}"
+        await self._require_ready(bundle_id)
+        await self._require_gpu_idle()
+        try:
+            request = ViggleRequest(
+                mode=mode,
+                width=fields.width,
+                height=fields.height,
+                frames=fields.frames,
+                seed=fields.seed,
+                prompt=fields.prompt,
+                pins=tuple(fields.pins),
+                refs=tuple(reference_ids),
+                source="source",
+                engine=engine,
+            )
+            request.validate()
+        except ValueError as error:
+            raise JobRequestError(str(error)) from error
+        source = self._get_uploaded_file(source_id, "video")
+        references = [self._get_uploaded_file(item, "image") for item in reference_ids]
+        job_id = uuid.uuid4().hex
+        uploaded = {source.id, *(item.id for item in references)}
+        derived_paths: list[Path] = []
+        try:
+            if engine == VIGGLE_ENGINE_TELA:
+                subfolder = f"workbench/jobs/{job_id}"
+                output_dir = self._settings.output_root / subfolder
+                output_dir.mkdir(parents=True, exist_ok=True)
+                output_path = output_dir / "viggle-tela.mp4"
+                prompt_file = (
+                    self._settings.input_root / f"workbench-viggle-{job_id}.txt"
+                )
+                _ = prompt_file.write_text(request.prompt, encoding="utf-8")
+                derived_paths.append(prompt_file)
+                args = build_tela_viggle_args(
+                    self._settings.tela_bin,
+                    self._settings.model_root,
+                    request,
+                    source.path,
+                    [item.path for item in references],
+                    prompt_file,
+                    output_path,
+                )
+                return await self._launch_tela(
+                    job_id,
+                    "viggle",
+                    args,
+                    output_path,
+                    subfolder,
+                    uploaded,
+                    derived_paths,
+                    bundle_id,
+                )
+            models = ViggleModelFiles(
+                diffusion=model_filename(VIGGLE_INT8_ASSET[mode]),
+                text_encoder=model_filename("h3_text_encoder_int8"),
+                video_vae=model_filename("h3_video_vae"),
+                audio_vae=model_filename("h3_audio_vae"),
+            )
+            workflow = build_viggle_comfy_prompt(
+                request,
+                source.filename,
+                [item.filename for item in references],
+                f"viggle_remake/{mode}/{job_id}",
+                models,
+            )
+            return await self._submit(
+                job_id, "viggle", workflow, uploaded, [], bundle_id
+            )
+        except ValueError as error:
+            self._cleanup_inputs(uploaded, derived_paths)
+            raise JobRequestError(str(error)) from error
+        except Exception:
+            self._cleanup_inputs(uploaded, derived_paths)
             raise
 
     async def start_relayvsr(self, video_id: str, scale: int) -> dict[str, object]:
@@ -831,6 +849,28 @@ class JobManager:
             )
         except (OSError, ValueError) as error:
             raise JobRequestError(str(error)) from error
+        return await self._launch_tela(
+            job_id,
+            "pika",
+            args,
+            output_path,
+            subfolder,
+            input_ids,
+            derived_paths,
+            model_bundle_id,
+        )
+
+    async def _launch_tela(
+        self,
+        job_id: str,
+        mode: JobMode,
+        args: list[str],
+        output_path: Path,
+        subfolder: str,
+        input_ids: set[str],
+        derived_paths: list[Path],
+        model_bundle_id: str,
+    ) -> dict[str, object]:
         try:
             await self._comfy.free_memory()
         except ComfyUIError as error:
@@ -850,9 +890,9 @@ class JobManager:
         )
         job = WorkbenchJob(
             id=job_id,
-            mode="pika",
+            mode=mode,
             prompt={},
-            output_filename=f"pika-{job_id}.mp4",
+            output_filename=f"{mode}-{job_id}.mp4",
             current_message="Рендер в Tela запущен.",
             input_ids=input_ids,
             derived_paths=derived_paths,
@@ -1044,24 +1084,23 @@ class JobManager:
                 job.prompt_id,
                 output_node_ids[0],
             )
-        elif job.mode == "context_loop":
-            output_node_ids = [
+        elif job.mode == "facerefine":
+            result = extract_video_result(
+                history, job.prompt_id, FACEREFINE_OUTPUT_NODE
+            )
+        elif job.mode == "viggle":
+            save_ids = [
                 node_id
                 for node_id, node in job.prompt.items()
-                if node["class_type"] == "MiniMaxH3ChainAssemble"
+                if node["class_type"] == "SaveVideo"
             ]
-            if len(output_node_ids) != 1:
+            if len(save_ids) != 1:
                 job.execution_finished = True
                 job.status = "error"
-                job.error = "Context Loop workflow не имеет единственного узла сборки."
+                job.error = "Viggle workflow не имеет единственного узла SaveVideo."
                 job.current_message = job.error
                 return
-            result = extract_context_loop_video_result(
-                history,
-                job.prompt_id,
-                output_node_ids[0],
-                self._settings.output_root,
-            )
+            result = extract_video_result(history, job.prompt_id, save_ids[0])
         else:
             output_node_id = {
                 "pika": PIKA_SAVE_NODE_ID,
@@ -1185,48 +1224,6 @@ class JobManager:
                 + "; ".join(inspection.schema_issues),
             )
         return object_info, inspection, None
-
-    async def _context_loop_preflight(
-        self, workflow: ContextLoopWorkflow
-    ) -> tuple[
-        dict[str, object] | None,
-        tuple[str, ...],
-        tuple[str, ...],
-        str | None,
-    ]:
-        if not self._settings.real_connection:
-            return None, (), (), "REAL_CONNECTION отключён."
-        if not await self._comfy.health():
-            return None, (), (), "ComfyUI недоступен."
-        try:
-            object_info = await self._comfy.object_info()
-        except ComfyUIError:
-            return None, (), (), "Не удалось получить схему узлов ComfyUI."
-        try:
-            missing_nodes, missing_models = inspect_context_loop_readiness(
-                workflow, object_info
-            )
-        except ContextLoopWorkflowError as error:
-            return None, (), (), str(error)
-        if missing_nodes:
-            return (
-                object_info,
-                missing_nodes,
-                missing_models,
-                "Не установлены pinned Context Loop узлы: "
-                + ", ".join(missing_nodes)
-                + ".",
-            )
-        if missing_models:
-            return (
-                object_info,
-                missing_nodes,
-                missing_models,
-                "Не найдены точные модели Context Loop: "
-                + ", ".join(missing_models)
-                + ". Автоматическая подмена запрещена.",
-            )
-        return object_info, (), (), None
 
     async def _require_ready(self, bundle_id: str) -> None:
         if not self._settings.real_connection:
@@ -1369,51 +1366,6 @@ def extract_video_result(
         if folder_type != "output":
             continue
         return ComfyVideoResult(filename, subfolder, folder_type)
-    return None
-
-
-def extract_context_loop_video_result(
-    history: object,
-    prompt_id: str,
-    output_node_id: str,
-    output_root: Path,
-) -> ComfyVideoResult | None:
-    history_map = as_string_mapping(history)
-    if history_map is None:
-        return None
-    prompt_history = as_string_mapping(history_map.get(prompt_id))
-    if prompt_history is None:
-        return None
-    outputs = as_string_mapping(prompt_history.get("outputs"))
-    if outputs is None:
-        return None
-    try:
-        resolved_root = output_root.resolve(strict=True)
-    except OSError:
-        return None
-    output_node = outputs.get(output_node_id)
-    # MiniMaxH3ChainAssemble reports the MP4 as a UI item: the file name and
-    # its subfolder are separate fields, so neither string is a path alone.
-    for item in _walk_mappings(output_node):
-        filename = item.get("filename")
-        subfolder = item.get("subfolder", "")
-        if (
-            isinstance(filename, str)
-            and isinstance(subfolder, str)
-            and item.get("type", "output") == "output"
-        ):
-            result = _confined_output_video(
-                resolved_root / subfolder / filename, resolved_root
-            )
-            if result is not None:
-                return result
-    for value in _walk_strings(output_node):
-        candidate = Path(value)
-        if not candidate.is_absolute():
-            candidate = resolved_root / candidate
-        result = _confined_output_video(candidate, resolved_root)
-        if result is not None:
-            return result
     return None
 
 

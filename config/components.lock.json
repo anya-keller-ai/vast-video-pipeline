@@ -41,6 +41,23 @@
             "asset": "tela-linux-x86_64-cu134.tar.gz",
             "sha256": "ab84b6710b3d9aa44eea64bbae48359defa85a2e14bf0a6ed428a0d4b47b66b1",
             "license": "BUSL-1.1"
+        },
+        "viggle_remake_nodes": {
+            "repository": "https://huggingface.co/Viggle/Viggle-Remake",
+            "commit": "7e5be143702dd53b9154482de673b8519ed2d4d6",
+            "path": "comfyui/ComfyUI-Viggle-Remake",
+            "vendored_at": "comfy_nodes/viggle_remake",
+            "license": "Apache-2.0"
+        },
+        "facerefine": {
+            "repository": "https://github.com/Carasibana/ComfyUI-H3-FaceRefine",
+            "commit": "d8521d14fe0d721d80cd9417fff5a559cbc21aba",
+            "license": "MIT"
+        },
+        "impact_pack": {
+            "repository": "https://github.com/ltdrdata/ComfyUI-Impact-Pack",
+            "commit": "ae36fec6354d32a4d609e7b4c632646f0104ca2b",
+            "license": "GPL-3.0"
         }
     },
     "python_packages": {

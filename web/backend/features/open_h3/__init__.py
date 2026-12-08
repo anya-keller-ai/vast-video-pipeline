@@ -39,8 +39,12 @@ from .open_h3 import (
 from .open_h3 import (
     route_spec as route_spec,
 )
+from .open_h3 import (
+    workflow_to_prompt as workflow_to_prompt,
+)
 
 __all__ = [
+    "workflow_to_prompt",
     "build_open_h3_prompt",
     "inspect_open_h3_readiness",
     "is_loopback_comfy_url",

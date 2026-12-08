@@ -44,73 +44,7 @@ async function openStudio(page: Page): Promise<void> {
     await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true, level: 1 })).toBeVisible()
 }
 
-test('opens model tabs, Context Loop and H3 Regenerate without downloading on load or switching', async ({ page }) => {
-    const externalRequests: string[] = []
-    const bundleRequests: string[] = []
-    page.on('request', (request) => {
-        if (!request.url().startsWith('http://127.0.0.1:4173/')) {
-            externalRequests.push(request.url())
-        }
-        if (new URL(request.url()).pathname.startsWith('/api/model-bundles')) {
-            bundleRequests.push(request.method())
-        }
-    })
 
-    await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true, level: 1 })).toBeVisible()
-    await expect(page.getByText('Демо-режим', { exact: true })).toBeVisible()
-    const nav = page.getByRole('navigation', { name: 'Инструменты' })
-    await expect(nav.getByRole('link')).toHaveCount(5)
-    for (const removed of ['MiniMax H3', 'MiniMax H3 Turbo', 'MiniMax H3 Fast', 'Дорисовка по маске', 'NVIDIA Regenerate 2K', 'HY-OmniWeaving', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3']) {
-        await expect(nav.getByRole('link', { name: removed, exact: true })).toHaveCount(0)
-    }
-    await expect(toolLink(page, 'Pika H3 Flex')).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('button', { name: 'Загрузка доступна только в реальном режиме' })).toBeDisabled()
-
-    const initialBundleRequestCount = bundleRequests.length
-    for (const family of ['Pika H3 Flex', 'RelayVSR', 'Повышение FPS', 'Context Loop', 'H3 Regenerate']) {
-        await toolLink(page, family).click()
-        await expect(page.getByRole('heading', { name: family, exact: true, level: 1 })).toBeVisible()
-        await expect(toolLink(page, family)).toHaveAttribute('aria-current', 'page')
-    }
-    expect(bundleRequests).toHaveLength(initialBundleRequestCount)
-    expect(bundleRequests).toEqual(['GET'])
-
-    for (const width of [320, 375, 414, 768, 1280]) {
-        await page.setViewportSize({ width, height: 900 })
-        await expect.poll(() => page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
-    }
-    expect(externalRequests).toEqual([])
-})
-
-test('Context Loop mock tab shows the matching model bundle without inference or downloads', async ({ page }) => {
-    const contextRequests: string[] = []
-    const bundleActions: string[] = []
-    page.on('request', (request) => {
-        const path = new URL(request.url()).pathname
-        if (path.startsWith('/api/context-loop') || path === '/api/jobs'
-            || (path.startsWith('/api/') && path.includes('/download'))) {
-            contextRequests.push(`${request.method()} ${path}`)
-        }
-        if (path.startsWith('/api/model-bundles/')) {
-            bundleActions.push(`${request.method()} ${path}`)
-        }
-    })
-    await page.goto('/')
-    await toolLink(page, 'Context Loop').click()
-    await expect(page.getByRole('heading', { name: 'Context Loop', exact: true, level: 1 })).toBeVisible()
-    await expect(page.locator('#context-loop-source')).toBeAttached()
-    await expect(page.locator('#context-loop-mask')).toBeAttached()
-    await expect(page.getByText('В демо-режиме проверка не запрашивается: Context Loop запускается только на реальном backend.')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Комплект Context Loop · Masked Video Inpaint' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Загрузка доступна только в реальном режиме' })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Запустить Context Loop' })).toBeDisabled()
-    await page.getByRole('radio', { name: /Ref2V Masked Video Inpaint/ }).check()
-    await expect(page.getByRole('region', { name: 'Комплект Context Loop · Ref2V Masked Video Inpaint' })).toBeVisible()
-    await expect(page.locator('#context-loop-reference')).toBeAttached()
-    expect(contextRequests).toEqual([])
-    expect(bundleActions).toEqual([])
-})
 
 test('H3 Regenerate shows route-specific model bundles and stays inert in mock mode', async ({ page }) => {
     const h3ControlRequests: string[] = []
@@ -229,7 +163,7 @@ test('creates a playable generation demo and provides a download', async ({ page
     await expect(duration).toHaveValue('124')
     const resolution = page.locator('#generation-resolution')
     await expect(resolution).toHaveValue('standard')
-    await expect(resolution.locator('option')).toHaveText(['Стандарт · 1344×768', 'Черновик · 608×352'])
+    await expect(resolution.locator('option')).toHaveText(['Стандарт · 1280×736', 'Черновик · 832×480'])
     await expect(duration.locator('option')).toHaveCount(15)
     await expect(duration.locator('option').nth(10)).toHaveText('12.250 с · 294 кадр.')
     await expect(page.getByText('6 шагов', { exact: true })).toBeVisible()
@@ -258,7 +192,7 @@ test('upscales an uploaded video in mock mode and downloads the WebM', async ({ 
     await toolLink(page, 'RelayVSR').click()
     await expect(page.getByRole('heading', { name: 'RelayVSR', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Запустить upscale ×2' })).toBeDisabled()
-    await expect(page.getByText('Выбери исходное видео.')).toBeVisible()
+    await expect(page.locator('#tool-upscale').getByText('Выбери исходное видео.')).toBeVisible()
 
     const video = await makePlayableWebM(page)
     expect(video.byteLength).toBeGreaterThan(0)
@@ -288,4 +222,42 @@ test('upscales an uploaded video in mock mode and downloads the WebM', async ({ 
     if (downloadedPath !== null) {
         expect((await stat(downloadedPath)).size).toBeGreaterThan(0)
     }
+})
+
+test('opens model tabs and H3 Regenerate without downloading on load or switching', async ({ page }) => {
+    const externalRequests: string[] = []
+    const bundleRequests: string[] = []
+    page.on('request', (request) => {
+        if (!request.url().startsWith('http://127.0.0.1:4173/')) {
+            externalRequests.push(request.url())
+        }
+        if (new URL(request.url()).pathname.startsWith('/api/model-bundles')) {
+            bundleRequests.push(request.method())
+        }
+    })
+
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Pika H3 Flex', exact: true, level: 1 })).toBeVisible()
+    await expect(page.getByText('Демо-режим', { exact: true })).toBeVisible()
+    const nav = page.getByRole('navigation', { name: 'Инструменты' })
+    await expect(nav.getByRole('link')).toHaveCount(6)
+    for (const removed of ['MiniMax H3', 'MiniMax H3 Turbo', 'MiniMax H3 Fast', 'Дорисовка по маске', 'NVIDIA Regenerate 2K', 'HY-OmniWeaving', 'SeedVR2', 'FlashVSR+ Turbo', 'FlashVSR+ Base', 'RealESRGAN x2plus', 'RealESRGAN AnimeVideo-v3']) {
+        await expect(nav.getByRole('link', { name: removed, exact: true })).toHaveCount(0)
+    }
+    await expect(toolLink(page, 'Pika H3 Flex')).toHaveAttribute('aria-current', 'page')
+
+    const initialBundleRequestCount = bundleRequests.length
+    for (const family of ['Pika H3 Flex', 'RelayVSR', 'Повышение FPS', 'H3 Regenerate', 'Viggle Remake', 'Исправление лиц']) {
+        await toolLink(page, family).click()
+        await expect(page.getByRole('heading', { name: family, exact: true, level: 1 })).toBeVisible()
+        await expect(toolLink(page, family)).toHaveAttribute('aria-current', 'page')
+    }
+    expect(bundleRequests).toHaveLength(initialBundleRequestCount)
+    expect(bundleRequests).toEqual(['GET'])
+
+    for (const width of [320, 375, 414, 768, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect.poll(() => page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
+    }
+    expect(externalRequests).toEqual([])
 })

@@ -69,8 +69,8 @@ class PikaWorkflowTests(unittest.TestCase):
         draft = build_pika_ref2va_prompt(
             "p", "j", ["a.png"], None, 5.0, 1, resolution="draft"
         )
-        self.assertEqual(draft["7"]["inputs"]["width"], 608)
-        self.assertEqual(draft["7"]["inputs"]["height"], 352)
+        self.assertEqual(draft["7"]["inputs"]["width"], 832)
+        self.assertEqual(draft["7"]["inputs"]["height"], 480)
         self.assertEqual(draft["9"], standard["9"])
         self.assertEqual(draft["6"], standard["6"])
 
@@ -93,8 +93,8 @@ class PikaWorkflowTests(unittest.TestCase):
         self.assertEqual(graph["63"]["class_type"], "VAEEncodeAudio")
         self.assertEqual(graph["64"]["class_type"], "WorkbenchH3PackLatents")
         self.assertEqual(graph["65"]["class_type"], "ImageScale")
-        self.assertEqual(graph["65"]["inputs"]["width"], 1344)
-        self.assertEqual(graph["65"]["inputs"]["height"], 768)
+        self.assertEqual(graph["65"]["inputs"]["width"], 1280)
+        self.assertEqual(graph["65"]["inputs"]["height"], 736)
         self.assertEqual(graph["66"]["class_type"], "WASH3HiresLatent")
         self.assertEqual(graph["66"]["inputs"]["latent"], ["64", 0])
         self.assertEqual(graph["69"]["class_type"], "WASPikaH3FlexSampling")

@@ -31,35 +31,6 @@
       ]
     },
     {
-      "id": "context_loop",
-      "repository": "https://github.com/ethanfel/ComfyUI-MiniMaxH3-Context-Loop",
-      "commit": "43afeffcc570beb5f7382593e79e4b211c7e02f6",
-      "license": "GPL-3.0",
-      "provides": [
-        "MiniMaxH3ChainAssemble",
-        "MiniMaxH3ChainCheckpointManager",
-        "MiniMaxH3ChainContext",
-        "MiniMaxH3ChainCurrent",
-        "MiniMaxH3ChainLoopEnd",
-        "MiniMaxH3ChainLoopStart",
-        "MiniMaxH3ChainManifestLoad",
-        "MiniMaxH3ChainPlanModern",
-        "MiniMaxH3ChainPlanStudio",
-        "MiniMaxH3ChainReview",
-        "MiniMaxH3ChainRichScenePromptEditor",
-        "MiniMaxH3ChainSegmentSave",
-        "MiniMaxH3ContexLoopMaskSlice",
-        "MiniMaxH3ContexLoopSourceAVTarget",
-        "MiniMaxH3ContexMaskGridPreview",
-        "MiniMaxH3ContexMaskedTarget",
-        "MiniMaxH3GenerationProfile",
-        "MiniMaxH3ProjectAssetManager"
-      ],
-      "required_by": [
-        "context_loop_workflows"
-      ]
-    },
-    {
       "id": "latent_upscaler",
       "repository": "https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler",
       "commit": "f34cadb19f10fee7e36091b690cac39b4eb40573",
@@ -69,21 +40,6 @@
       ],
       "required_by": [
         "open_h3_latent_upscale_2k_to_4k"
-      ]
-    },
-    {
-      "id": "h3_motion_context_multiref",
-      "repository": "https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef",
-      "commit": "361624fb406b63eb6694442eac6c895fc1533a70",
-      "license": "GPL-3.0",
-      "provides": [
-        "MiniMaxH3MotionContext",
-        "MiniMaxH3MotionContextLoadLatent",
-        "MiniMaxH3MotionContextSaveLatent",
-        "MiniMaxH3MotionContextTrim"
-      ],
-      "required_by": [
-        "context_loop"
       ]
     },
     {
@@ -117,6 +73,31 @@
       ],
       "required_by": [
         "open_h3_ic"
+      ]
+    },
+    {
+      "id": "h3_facerefine",
+      "repository": "https://github.com/Carasibana/ComfyUI-H3-FaceRefine",
+      "commit": "d8521d14fe0d721d80cd9417fff5a559cbc21aba",
+      "license": "MIT",
+      "provides": [
+        "H3 Face Track + Crop",
+        "H3 Per-Frame Denoise"
+      ],
+      "required_by": [
+        "facerefine"
+      ]
+    },
+    {
+      "id": "impact_pack",
+      "repository": "https://github.com/ltdrdata/ComfyUI-Impact-Pack",
+      "commit": "ae36fec6354d32a4d609e7b4c632646f0104ca2b",
+      "license": "GPL-3.0",
+      "provides": [
+        "ultralytics_bbox model folder"
+      ],
+      "required_by": [
+        "facerefine"
       ]
     }
   ]

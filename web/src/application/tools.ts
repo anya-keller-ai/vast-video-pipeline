@@ -1,10 +1,11 @@
-import { CONTEXT_LOOP_TOOL } from '../features/context-loop'
 import { OPEN_H3_TOOL } from '../features/open-h3'
+import { VIGGLE_TOOL } from '../features/viggle'
+import { FACEREFINE_TOOL } from '../features/facerefine'
 import { PIKA_TOOL } from '../features/pika'
 import { UPSCALE_TOOLS } from '../features/upscale'
 import type { UpscaleToolId } from '../features/upscale'
 
-export type ToolId = typeof PIKA_TOOL.id | UpscaleToolId | typeof CONTEXT_LOOP_TOOL.id | typeof OPEN_H3_TOOL.id
+export type ToolId = typeof PIKA_TOOL.id | UpscaleToolId | typeof OPEN_H3_TOOL.id | typeof VIGGLE_TOOL.id | typeof FACEREFINE_TOOL.id
 
 interface NavigationTool {
     id: ToolId
@@ -21,7 +22,7 @@ export interface ToolGroup {
 export const TOOL_GROUPS: readonly ToolGroup[] = [
     { id: 'create', label: 'Создание', tools: [PIKA_TOOL] },
     { id: 'enhance', label: 'Улучшение видео', tools: UPSCALE_TOOLS },
-    { id: 'rework', label: 'Перерисовка H3', tools: [CONTEXT_LOOP_TOOL, OPEN_H3_TOOL] },
+    { id: 'rework', label: 'Перерисовка', tools: [OPEN_H3_TOOL, VIGGLE_TOOL, FACEREFINE_TOOL] },
 ]
 
 const DEFAULT_TOOL: ToolId = PIKA_TOOL.id

@@ -30,6 +30,7 @@ class H3GenerationConfig:
     frame_step: int
     frame_offset: int
     base: H3Preset
+    production: H3Preset
     draft: H3Preset
 
     @property
@@ -75,7 +76,7 @@ def h3_frame_count_for_duration(duration_seconds: float) -> int:
 
 def h3_resolution_size(resolution: str) -> tuple[int, int]:
     if resolution == "standard":
-        preset = H3_GENERATION_CONFIG.base
+        preset = H3_GENERATION_CONFIG.production
     elif resolution == "draft":
         preset = H3_GENERATION_CONFIG.draft
     else:
@@ -100,6 +101,7 @@ def _load_h3_generation_config() -> H3GenerationConfig:
     gpu_profile = _required_mapping(gpu_profiles, active_profile)
     h3_profiles = _required_mapping(gpu_profile, "h3")
     base_profile = _read_h3_preset(_required_mapping(h3_profiles, "hero_base"))
+    production_profile = _read_h3_preset(_required_mapping(h3_profiles, "production"))
     draft_profile = _read_h3_preset(_required_mapping(h3_profiles, "draft"))
     if draft_profile.fps != base_profile.fps:
         raise ValueError("H3 draft preset must share the FPS of the base preset.")
@@ -114,6 +116,7 @@ def _load_h3_generation_config() -> H3GenerationConfig:
         frame_step=_required_positive_int(duration, "frame_step"),
         frame_offset=_required_nonnegative_int(duration, "frame_offset"),
         base=base_profile,
+        production=production_profile,
         draft=draft_profile,
     )
     if (

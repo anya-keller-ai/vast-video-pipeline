@@ -41,8 +41,8 @@ class H3WorkflowTests(unittest.TestCase):
         self.assertEqual(
             prompt["7"]["inputs"]["ref_video_audios.ref_video_audio_0"], ["41", 1]
         )
-        self.assertEqual(prompt["7"]["inputs"]["width"], 1344)
-        self.assertEqual(prompt["7"]["inputs"]["height"], 768)
+        self.assertEqual(prompt["7"]["inputs"]["width"], 1280)
+        self.assertEqual(prompt["7"]["inputs"]["height"], 736)
         self.assertEqual(prompt["7"]["inputs"]["length"], 175)
         self.assertEqual(prompt["8"]["inputs"]["model"], ["5", 0])
         self.assertEqual(prompt["9"]["inputs"]["steps"], 20)
@@ -110,10 +110,10 @@ class H3WorkflowTests(unittest.TestCase):
             "scene", "j", [], None, 5.0, 1, resolution="draft"
         )
 
-        self.assertEqual(standard["7"]["inputs"]["width"], 1344)
-        self.assertEqual(standard["7"]["inputs"]["height"], 768)
-        self.assertEqual(draft["7"]["inputs"]["width"], 608)
-        self.assertEqual(draft["7"]["inputs"]["height"], 352)
+        self.assertEqual(standard["7"]["inputs"]["width"], 1280)
+        self.assertEqual(standard["7"]["inputs"]["height"], 736)
+        self.assertEqual(draft["7"]["inputs"]["width"], 832)
+        self.assertEqual(draft["7"]["inputs"]["height"], 480)
         self.assertEqual(
             draft["7"]["inputs"]["length"], standard["7"]["inputs"]["length"]
         )

@@ -10,16 +10,16 @@
             "system_ram_gb_min": 64,
             "h3": {
                 "draft": {
-                    "width": 608,
-                    "height": 352,
+                    "width": 832,
+                    "height": 480,
                     "frames": 39,
                     "fps": 24,
                     "steps": 4,
                     "allocation": "cuda:0,13gb;cpu,*"
                 },
                 "production": {
-                    "width": 1344,
-                    "height": 768,
+                    "width": 1280,
+                    "height": 736,
                     "frames": 124,
                     "fps": 24,
                     "steps": 4,
