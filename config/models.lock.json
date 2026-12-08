@@ -642,7 +642,7 @@
                 "h3_video_vae",
                 "h3_audio_vae",
                 "h3_text_encoder_int8",
-                "h3_diffusion_ref2v_int8",
+                "h3_diffusion_fl2va_pruned_int8",
                 "person_yolov8m_seg",
                 "pika_h3_flex_fl2va_lora"
             ],
