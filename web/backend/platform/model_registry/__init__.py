@@ -21,12 +21,16 @@ from .registry import (
 from .registry import (
     model_filename as model_filename,
 )
+from .registry import (
+    model_target as model_target,
+)
 
 __all__ = [
     "check_model",
     "load_model_registry",
     "load_model_specs",
     "model_filename",
+    "model_target",
     "ModelBundleSpec",
     "ModelRegistry",
     "ModelSpec",

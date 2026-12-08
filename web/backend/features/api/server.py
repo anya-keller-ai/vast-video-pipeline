@@ -32,6 +32,7 @@ from ..pika import (
     PIKA_REALISM_STRENGTHS,
 )
 from ..readiness import ReadinessManager
+from ..tela import COMFYUI_ENGINE, PIKA_ENGINES
 
 SETTINGS_KEY = web.AppKey("settings", Settings)
 READINESS_KEY = web.AppKey("readiness", ReadinessManager)
@@ -372,6 +373,9 @@ async def start_job(request: web.Request) -> web.Response:
             or float(realism_strength) not in PIKA_REALISM_STRENGTHS
         ):
             raise ValueError("realismStrength must be null, 0.6, 0.8 or 1.0.")
+        engine = payload.get("engine", COMFYUI_ENGINE)
+        if not isinstance(engine, str) or engine not in PIKA_ENGINES:
+            raise ValueError("engine must be comfyui or tela.")
         result = await manager.start_pika_generation(
             prompt,
             cast(list[str], images),
@@ -386,6 +390,7 @@ async def start_job(request: web.Request) -> web.Response:
             draft_video,
             model_variant,
             None if realism_strength is None else float(realism_strength),
+            engine,
         )
     elif mode == "interpolate":
         video = payload.get("videoId")

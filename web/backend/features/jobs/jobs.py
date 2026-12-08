@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import math
+import os
 import secrets
+import signal
 import time
 import uuid
 from collections.abc import Sequence
@@ -71,6 +74,15 @@ from ..relayvsr import (
     build_relayvsr_prompt,
     relayvsr_bundle_id,
 )
+from ..tela import (
+    COMFYUI_ENGINE,
+    TELA_ENGINE,
+    TelaPikaRender,
+    build_tela_pika_args,
+    pika_tela_bundle_id,
+    tela_prompt_text,
+    tela_status_line,
+)
 
 JobMode = Literal[
     "context_loop",
@@ -82,6 +94,10 @@ JobMode = Literal[
 JobStatus = Literal["queued", "running", "complete", "error", "cancelled"]
 TERMINAL_STATUSES = frozenset({"complete", "error", "cancelled"})
 CANCEL_CONFIRM_ATTEMPTS = 30
+# ComfyUI applies /free on its worker loop; give it time before Tela allocates.
+TELA_FREE_SETTLE_SECONDS = 3.0
+TELA_STOP_SECONDS = 15.0
+TELA_LOG_TAIL_LINES = 20
 VIDEO_EXTENSIONS = frozenset({".mp4", ".mkv", ".webm", ".mov", ".m4v"})
 
 
@@ -111,6 +127,8 @@ class WorkbenchJob:
     result: ComfyVideoResult | None = None
     error: str | None = None
     monitor_task: asyncio.Task[None] | None = None
+    process: asyncio.subprocess.Process | None = None
+    log_tail: list[str] = field(default_factory=list)
     execution_finished: bool = False
     cancel_requested: bool = False
     started_at: float = field(default_factory=time.monotonic)
@@ -153,6 +171,7 @@ class JobManager:
         draft_video_id: str | None = None,
         model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
         realism_strength: float | None = None,
+        engine: str = COMFYUI_ENGINE,
     ) -> dict[str, object]:
         async with self._submit_lock:
             return await self._start_pika_generation(
@@ -169,6 +188,7 @@ class JobManager:
                 draft_video_id,
                 model_variant,
                 realism_strength,
+                engine,
             )
 
     async def _start_pika_generation(
@@ -186,12 +206,28 @@ class JobManager:
         draft_video_id: str | None = None,
         model_variant: str = PIKA_DEFAULT_MODEL_VARIANT,
         realism_strength: float | None = None,
+        engine: str = COMFYUI_ENGINE,
     ) -> dict[str, object]:
+        use_tela = engine == TELA_ENGINE
+        if engine not in (COMFYUI_ENGINE, TELA_ENGINE):
+            raise JobRequestError("Движок Pika: comfyui или tela.")
+        if use_tela and (guides or draft_to_full):
+            raise JobRequestError(
+                "Опорные кадры и «Черновик → полный размер» работают только в ComfyUI."
+            )
         try:
-            bundle_id = pika_bundle_id(model_variant)
+            bundle_id = (
+                pika_tela_bundle_id(model_variant)
+                if use_tela
+                else pika_bundle_id(model_variant)
+            )
         except ValueError as error:
             raise JobRequestError(str(error)) from error
         await self._require_ready(bundle_id)
+        if use_tela and not os.access(self._settings.tela_bin, os.X_OK):
+            raise JobNotReadyError(
+                f"Tela не установлена: {self._settings.tela_bin} не найден."
+            )
         if draft_to_full:
             await self._require_nodes(bundle_id, PIKA_DRAFT_TO_FULL_NODE_CLASSES)
         elif draft_video_id is not None:
@@ -260,6 +296,27 @@ class JobManager:
                 )
                 derived_paths.append(normalized_path)
                 reference_video = normalized_path.name
+            if use_tela:
+                return await self._submit_tela(
+                    job_id,
+                    TelaPikaRender(
+                        prompt=prompt,
+                        reference_images=[image.path for image in images],
+                        reference_video=None
+                        if reference_video is None
+                        else self._settings.input_root / reference_video,
+                        reference_audios=[audio.path for audio in audios],
+                        duration_seconds=workflow_duration,
+                        resolution=resolution,
+                        seed=seed,
+                        ref_image_size=ref_image_size,
+                        model_variant=model_variant,
+                        realism_strength=realism_strength,
+                    ),
+                    {file.id for file in uploaded},
+                    derived_paths,
+                    bundle_id,
+                )
             try:
                 workflow = build_pika_ref2va_prompt(
                     prompt,
@@ -639,6 +696,12 @@ class JobManager:
             raise KeyError("Задача не найдена.")
         if job.status in TERMINAL_STATUSES:
             return self._snapshot(job)
+        if job.process is not None:
+            job.cancel_requested = True
+            await _stop_process(job.process)
+            if job.monitor_task is not None:
+                _ = await asyncio.gather(job.monitor_task, return_exceptions=True)
+            return self._snapshot(job)
         prompt_id = job.prompt_id
         if prompt_id is None:
             raise JobRequestError("У задачи ещё нет prompt ID в ComfyUI.")
@@ -698,6 +761,8 @@ class JobManager:
             if job.monitor_task is not None
         ]
         for job in self._jobs.values():
+            if job.process is not None and job.process.returncode is None:
+                await _stop_process(job.process)
             if job.monitor_task is not None and not job.monitor_task.done():
                 _ = job.monitor_task.cancel()
         if tasks:
@@ -739,6 +804,114 @@ class JobManager:
             self._model_bundles.mark_in_use(model_bundle_id)
         job.monitor_task = asyncio.create_task(self._monitor(job, websocket))
         return self._snapshot(job)
+
+    async def _submit_tela(
+        self,
+        job_id: str,
+        render: TelaPikaRender,
+        input_ids: set[str],
+        derived_paths: list[Path],
+        model_bundle_id: str,
+    ) -> dict[str, object]:
+        await self._require_gpu_idle()
+        subfolder = f"workbench/jobs/{job_id}"
+        output_dir = self._settings.output_root / subfolder
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / "pika-tela.mp4"
+        prompt_file = self._settings.input_root / f"workbench-tela-{job_id}.txt"
+        try:
+            _ = prompt_file.write_text(tela_prompt_text(render), encoding="utf-8")
+            derived_paths.append(prompt_file)
+            args = build_tela_pika_args(
+                self._settings.tela_bin,
+                self._settings.model_root,
+                render,
+                prompt_file,
+                output_path,
+            )
+        except (OSError, ValueError) as error:
+            raise JobRequestError(str(error)) from error
+        try:
+            await self._comfy.free_memory()
+        except ComfyUIError as error:
+            raise JobNotReadyError(str(error)) from error
+        await asyncio.sleep(TELA_FREE_SETTLE_SECONDS)
+        self._settings.tela_models_root.mkdir(parents=True, exist_ok=True)
+        process = await asyncio.create_subprocess_exec(
+            *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            start_new_session=True,
+            env={
+                **os.environ,
+                "TELA_MODELS": str(self._settings.tela_models_root),
+                "COMFYUI_MODELS": str(self._settings.model_root),
+            },
+        )
+        job = WorkbenchJob(
+            id=job_id,
+            mode="pika",
+            prompt={},
+            output_filename=f"pika-{job_id}.mp4",
+            current_message="Рендер в Tela запущен.",
+            input_ids=input_ids,
+            derived_paths=derived_paths,
+            model_bundle_id=model_bundle_id,
+            status="running",
+            progress_label="Рендер в Tela",
+            process=process,
+        )
+        self._jobs[job_id] = job
+        if self._model_bundles is not None:
+            self._model_bundles.mark_in_use(model_bundle_id)
+        job.monitor_task = asyncio.create_task(
+            self._monitor_tela(job, process, output_path, subfolder)
+        )
+        return self._snapshot(job)
+
+    async def _monitor_tela(
+        self,
+        job: WorkbenchJob,
+        process: asyncio.subprocess.Process,
+        output_path: Path,
+        subfolder: str,
+    ) -> None:
+        try:
+            if process.stdout is not None:
+                async for raw in process.stdout:
+                    line = tela_status_line(raw.decode("utf-8", errors="replace"))
+                    if line is None:
+                        continue
+                    job.log_tail = [*job.log_tail, line][-TELA_LOG_TAIL_LINES:]
+                    job.current_message = line
+            return_code = await process.wait()
+            if job.cancel_requested:
+                job.status = "cancelled"
+                job.current_message = "Отменено пользователем."
+            elif return_code == 0 and output_path.is_file():
+                job.result = ComfyVideoResult(output_path.name, subfolder, "output")
+                job.status = "complete"
+                job.current_message = "Видео сохранено Tela и готово к просмотру."
+                job.progress_percent = 100
+            else:
+                details = " | ".join(job.log_tail[-3:]) or "нет вывода"
+                job.status = "error"
+                job.error = f"Tela завершилась с кодом {return_code}: {details}"
+                job.current_message = job.error
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            job.status = "error"
+            job.error = _safe_error(error)
+            job.current_message = job.error
+        finally:
+            job.execution_finished = True
+            job.progress_label = None
+            if job.finished_at is None:
+                job.finished_at = time.monotonic()
+            self._cleanup_inputs(job.input_ids, job.derived_paths)
+            if self._model_bundles is not None:
+                self._model_bundles.mark_available(job.model_bundle_id)
 
     async def _monitor(
         self,
@@ -1091,6 +1264,11 @@ class JobManager:
             )
 
     async def _require_gpu_idle(self) -> None:
+        if any(
+            job.process is not None and job.status not in TERMINAL_STATUSES
+            for job in self._jobs.values()
+        ):
+            raise JobNotReadyError("GPU занят рендером Tela.")
         try:
             queue = await self._comfy.queue()
         except ComfyUIError as error:
@@ -1353,6 +1531,20 @@ def _node_label(mode: JobMode, node_id: str) -> str:
     else:
         labels = {}
     return labels.get(node_id, f"Выполняю ComfyUI node {node_id}.")
+
+
+async def _stop_process(process: asyncio.subprocess.Process) -> None:
+    """Stop the whole process group of a render and wait for it to exit."""
+    if process.returncode is not None:
+        return
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGTERM)
+    try:
+        _ = await asyncio.wait_for(process.wait(), TELA_STOP_SECONDS)
+    except TimeoutError:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        _ = await process.wait()
 
 
 def _normalize_job_id(job_id: str) -> str:

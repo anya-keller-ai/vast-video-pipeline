@@ -27,6 +27,8 @@ ARG LATENT_UPSCALER_COMMIT=f34cadb19f10fee7e36091b690cac39b4eb40573
 ARG WAS_NODE_SUITE_COMMIT=44aec45c569849f6cb0415e143ecbdc4a19b16ec
 ARG OPEN_H3_REGENERATE_COMMIT=46ff77854417ed6d6f99d10ee4430faa7e9e72bf
 ARG OPEN_H3_IC_COMMIT=a85bd9664a752637c5ec88bf4b1930b4688fc251
+ARG TELA_VERSION=v0.5.8
+ARG TELA_SHA256=ab84b6710b3d9aa44eea64bbae48359defa85a2e14bf0a6ed428a0d4b47b66b1
 ARG HUGGINGFACE_HUB_VERSION=1.32.0
 ARG TRANSFORMERS_VERSION=5.24.1
 ARG PYDANTIC_VERSION=2.12.5
@@ -34,6 +36,7 @@ ARG PYTHON_VERSION=3.12
 
 ENV DEBIAN_FRONTEND=noninteractive \
     COMFYUI_ROOT=/opt/ComfyUI \
+    TELA_BIN=/opt/tela/bin/tela \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -89,6 +92,15 @@ RUN python -m pip install --no-cache-dir \
     && python -m pip install --no-cache-dir -r /opt/ComfyUI/custom_nodes/ComfyUI-KJNodes/requirements.txt \
     && python -m pip install --no-cache-dir "pydantic==${PYDANTIC_VERSION}" \
     && python -m pip check
+
+# Tela (BUSL-1.1) renders Pika on request; pinned release archive with a checked digest.
+RUN curl --fail --location --retry 3 --output /tmp/tela.tar.gz \
+        "https://github.com/sfumato-ai/tela/releases/download/${TELA_VERSION}/tela-linux-x86_64-cu134.tar.gz" \
+    && echo "${TELA_SHA256}  /tmp/tela.tar.gz" | sha256sum --check - \
+    && mkdir -p /opt/tela \
+    && tar -xzf /tmp/tela.tar.gz -C /opt/tela \
+    && rm /tmp/tela.tar.gz \
+    && test -x /opt/tela/bin/tela
 
 COPY config /opt/vast/config
 COPY scripts /opt/vast/scripts

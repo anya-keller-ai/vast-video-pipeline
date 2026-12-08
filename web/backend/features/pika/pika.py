@@ -57,6 +57,19 @@ def pika_bundle_id(variant: str) -> str:
     return _model_variant(variant)[1]
 
 
+def pika_diffusion_asset(variant: str) -> str:
+    return _model_variant(variant)[0]
+
+
+def pika_prompt(prompt: str, realism_strength: float | None) -> str:
+    """Validate the realism strength and lead the prompt with its trigger."""
+    if realism_strength is None:
+        return prompt
+    if realism_strength not in PIKA_REALISM_STRENGTHS:
+        raise ValueError("Сила «Реализма лиц»: 0.6, 0.8 или 1.0.")
+    return _with_realism_trigger(prompt)
+
+
 def validate_pika_draft_metadata(
     filename: str, frame_rate: float, has_audio: bool, frame_count: int
 ) -> None:
@@ -97,11 +110,8 @@ def build_pika_ref2va_prompt(
     realism_strength: float | None = None,
 ) -> ComfyPrompt:
     """Build Pika Ref2VA or refine an uploaded draft at full resolution."""
-    diffusion_asset, _ = _model_variant(model_variant)
-    if realism_strength is not None:
-        if realism_strength not in PIKA_REALISM_STRENGTHS:
-            raise ValueError("Сила «Реализма лиц»: 0.6, 0.8 или 1.0.")
-        prompt = _with_realism_trigger(prompt)
+    diffusion_asset = pika_diffusion_asset(model_variant)
+    prompt = pika_prompt(prompt, realism_strength)
     if not reference_images and reference_video is None:
         raise ValueError("Pika Ref2VA требует изображение или видео-референс.")
     if draft_to_full and draft_video is None:

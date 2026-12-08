@@ -149,6 +149,15 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 - Исправлен readiness progress: Hugging Face Hub 1.32 создаёт process-unique `.incomplete`; устаревший более крупный partial не должен маскировать свежий активный. Regression фиксирует большой stale и меньший active partial. Скриншот и JSON сверки UI/API лежат в `outputs/workbench-checks/2026-10-06/ui-progress-counter.png` и `.json`.
 - ComfyUI не перезапускался, публичные порты и новые инстансы не создавались. После согласованного уточнения настройки 5–15 секунд, fixed 1344×768 и Turbo LoRA реализованы локально; 52 backend tests, 18 frontend tests, 5 E2E, Ruff, basedpyright, ESLint, typecheck и build проходят. Текущий удалённый `current` всё ещё указывает на предыдущий release `20261006T181433Z-269e2987`: новая сборка не была staged/deployed, потому что SSH `root@83.233.229.248:28698` и старый local forward получили `Connection refused`. Отдельный real no-LoRA/20-step GPU output ещё не проверен. Readiness, прежние GPU/media results и локальная regression сводка лежат в ignored `outputs/workbench-checks/2026-10-06/`; smoke helper для возобновления — `h3-no-lora-smoke.mjs`. Приёмка Аней остаётся открытой; коммитов нет.
 
+## Pika: движок Tela
+
+- В шаге «Параметры» Pika выбор «Движок: ComfyUI / Tela», по умолчанию ComfyUI. API — поле `engine` режима `pika`: `comfyui` или `tela`; `tela` вместе с `guides` или `draftToFull` даёт 400.
+- Tela — `sfumato-ai/tela` `v0.5.8` (BUSL-1.1; бесплатно для бизнеса с оборотом до $1 млн), бинарник `/opt/tela/bin/tela` в образе, архив проверяется по SHA-256 из `config/components.lock.json`.
+- Backend запускает `tela render` на те же int8-веса, что и Pika: `--checkpoint` полной или pruned модели, `--text-encoder` int8, LoRA Pika `:1.0:fold` и «Реализм лиц» `:<сила>:fold`, `--sampler lcm` с узлами Pika, `--ref` картинок (`match` → площадь кадра в Мп), видео и аудио, `--size`, `--frames`, `--seed`, `--audio generate`, промт из файла. Модели ищутся по абсолютным путям и через `COMFYUI_MODELS`; `TELA_MODELS` — свой каталог Tela.
+- Перед запуском — пустая очередь ComfyUI, затем `POST /free` ComfyUI, чтобы освободить видеопамять; пока идёт рендер Tela, новые задачи ComfyUI не запускаются. Отмена завершает группу процессов Tela. Статус показывает последнюю строку вывода Tela; процента нет.
+- Комплекты `pika_h3_flex_ref2va_tela` и `pika_h3_flex_ref2va_pruned_tela` = комплект Pika + видео-VAE `minimax_h3_video_vae_int8_convrot.safetensors` (2,8 ГБ), которым Tela декодирует видео.
+- Не проверено на GPU: загрузка полной (не pruned) int8 в Tela, формат наших LoRA, качество и скорость относительно ComfyUI.
+
 ## Pika: «Реализм лиц»
 
 - Необязательная LoRA `fal/MiniMax-H3-Realism-People-LoRA` @ `039cc857` (`h3-realism-people-t2v-i2v-r2v.safetensors`, 131 МБ, rank 32, MiniMax H3 Community License) входит в оба комплекта Pika.

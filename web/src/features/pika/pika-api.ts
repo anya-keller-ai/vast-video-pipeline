@@ -4,6 +4,7 @@ import type { H3Resolution } from './h3-generation'
 
 export type RefImageSize = 'match' | 'max'
 export type PikaModelVariant = 'full' | 'pruned'
+export type PikaEngine = 'comfyui' | 'tela'
 /** Strength of the people-realism LoRA; null keeps it off. */
 export type RealismStrength = 0.6 | 0.8 | 1
 
@@ -24,6 +25,7 @@ export interface PikaJobOptions {
     refImageSize: RefImageSize
     modelVariant: PikaModelVariant
     realismStrength: RealismStrength | null
+    engine: PikaEngine
     draftToFull: boolean
     draftVideo: File | null
 }
@@ -64,6 +66,7 @@ export function runPikaJob(options: PikaJobOptions, onUpdate: JobProgressListene
             refImageSize: options.refImageSize,
             modelVariant: options.modelVariant,
             realismStrength: options.realismStrength,
+            engine: options.engine,
             draftToFull: options.draftToFull,
             draftVideoId,
             referenceAudioIds,

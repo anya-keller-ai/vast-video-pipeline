@@ -208,6 +208,8 @@ class ModelManifestTests(unittest.TestCase):
                 "relayvsr_x4",
                 "pika_h3_flex_ref2va",
                 "pika_h3_flex_ref2va_pruned",
+                "pika_h3_flex_ref2va_tela",
+                "pika_h3_flex_ref2va_pruned_tela",
                 "frame_interpolation",
                 "context_loop_masked_video_inpaint",
                 "context_loop_ref2v_masked_video_inpaint",

@@ -182,7 +182,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         bundle_data = cast(dict[str, object], payload)
         self.assertEqual(bundle_data["activeDownloadBundleId"], None)
         bundles = cast(list[object], bundle_data["bundles"])
-        self.assertEqual(len(bundles), 11)
+        self.assertEqual(len(bundles), 13)
 
     async def test_model_download_requires_explicit_endpoint_action(self) -> None:
         manager = self.client.app[MODEL_BUNDLES_KEY]
@@ -233,6 +233,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     "draftVideoId": "draft",
                     "modelVariant": "pruned",
                     "realismStrength": 0.8,
+                    "engine": "tela",
                 },
             )
         self.assertEqual(response.status, 202)
@@ -250,6 +251,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             "draft",
             "pruned",
             0.8,
+            "tela",
         )
 
     async def test_pika_requires_a_draft_video_only_when_refinement_is_enabled(
@@ -361,6 +363,8 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             {"realismStrength": 0.5},
             {"realismStrength": True},
             {"realismStrength": "1.0"},
+            {"engine": "blender"},
+            {"engine": 1},
         ):
             with self.subTest(update=update):
                 with patch.object(manager, "start_pika_generation", start):

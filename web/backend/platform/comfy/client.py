@@ -172,6 +172,21 @@ class ComfyUIClient:
         except (TimeoutError, aiohttp.ClientError) as error:
             raise ComfyUIError(f"Не удалось прервать задачу: {error}") from error
 
+    async def free_memory(self) -> None:
+        """Unload ComfyUI models so another engine gets the whole GPU."""
+        try:
+            async with self._session.post(
+                f"{self._base_url}/free",
+                json={"unload_models": True, "free_memory": True},
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as response:
+                if response.status >= 400:
+                    raise ComfyUIError(
+                        f"ComfyUI не освободил память: HTTP {response.status}."
+                    )
+        except (TimeoutError, aiohttp.ClientError) as error:
+            raise ComfyUIError(f"Не удалось освободить GPU: {error}") from error
+
     async def open_video(
         self,
         result: ComfyVideoResult,

@@ -303,8 +303,17 @@ def _required_string(entry: dict[str, object], key: str) -> str:
 
 
 def model_filename(identifier: str) -> str:
+    return _model_spec(identifier).filename
+
+
+def model_target(identifier: str) -> str:
+    """Path of the asset relative to the model root."""
+    return _model_spec(identifier).target
+
+
+def _model_spec(identifier: str) -> ModelSpec:
     registry = load_model_registry(MODEL_MANIFEST_PATH)
     model = next((item for item in registry.assets if item.id == identifier), None)
     if model is None:
         raise ValueError(f"Missing model id: {identifier}")
-    return model.filename
+    return model
