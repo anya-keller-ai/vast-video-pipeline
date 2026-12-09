@@ -12,10 +12,9 @@
 2. Backend-тесты: `features/pika/test_pika.py` (граф refine, узел 65), `features/h3/test_workflow.py` (production).
 3. Фронтенд: `PikaTool.tsx` (подписи «Стандарт», «1344×768» в описании refine), e2e `workbench.spec.ts`
    и `real-workbench.spec.ts`, если там захардкожен размер.
-4. Tela: `--size` берётся из того же пресета, отдельного кода не требует; тест `test_tela.py` обновить.
-5. README `web/README.md` и `README.md`: упоминания 1344×768 у Pika.
+4. README `web/README.md` и `README.md`: упоминания 1344×768 у Pika.
 
-Viggle Remake (1344×768 на Tela) и `hero_base` не меняются.
+`hero_base` не меняется.
 
 ## Критерии приёмки
 

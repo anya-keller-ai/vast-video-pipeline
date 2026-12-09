@@ -207,7 +207,6 @@ class ModelManifestTests(unittest.TestCase):
                 "relayvsr_x2",
                 "relayvsr_x4",
                 "pika_h3_flex_ref2va_pruned",
-                "pika_h3_flex_ref2va_pruned_tela",
                 "viggle_remake_swap",
                 "viggle_remake_edit",
                 "facerefine",

@@ -16,7 +16,6 @@
 ## Маршрутизация
 - Обычная Pika H3 Ref2VA ComfyUI-генерация загружает новый Comfy-Org FP16 asset; соответствующий Pika bundle включает его вместо H3-VAE-MT.
 - Open-H3 edit/Regenerate workflow продолжают загружать текущий H3-VAE-MT без изменений.
-- Tela не менять: оставить её текущий INT8 decoder с BF16 attention. В Tela 0.5.8 разрешены decoder quant modes `int8`, `int8:bf16`, `int4`; `fp16` и `fp32` не поддерживаются CLI/schema. При запрете пересборки и форка перевести Tela decoder в FP32 нельзя.
 
 ## Реализация
 - Добавить immutable asset в `config/models.lock.json` с отдельным target-файлом.

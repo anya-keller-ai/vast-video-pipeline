@@ -32,8 +32,7 @@ from ..pika import (
     PIKA_REALISM_STRENGTHS,
 )
 from ..readiness import ReadinessManager
-from ..tela import COMFYUI_ENGINE, PIKA_ENGINES
-from ..viggle import VIGGLE_ENGINE_COMFYUI, VIGGLE_RESOLUTIONS
+from ..viggle import VIGGLE_RESOLUTIONS
 
 SETTINGS_KEY = web.AppKey("settings", Settings)
 READINESS_KEY = web.AppKey("readiness", ReadinessManager)
@@ -355,9 +354,8 @@ async def start_job(request: web.Request) -> web.Response:
             or float(realism_strength) not in PIKA_REALISM_STRENGTHS
         ):
             raise ValueError("realismStrength must be null, 0.6, 0.8 or 1.0.")
-        engine = payload.get("engine", COMFYUI_ENGINE)
-        if not isinstance(engine, str) or engine not in PIKA_ENGINES:
-            raise ValueError("engine must be comfyui or tela.")
+        if payload.get("engine", "comfyui") != "comfyui":
+            raise ValueError("Pika supports ComfyUI only.")
         result = await manager.start_pika_generation(
             prompt,
             cast(list[str], images),
@@ -372,7 +370,6 @@ async def start_job(request: web.Request) -> web.Response:
             draft_video,
             model_variant,
             None if realism_strength is None else float(realism_strength),
-            engine,
         )
     elif mode == "interpolate":
         video = payload.get("videoId")
@@ -403,9 +400,8 @@ async def start_job(request: web.Request) -> web.Response:
     elif mode == "viggle":
         video = payload.get("videoId")
         viggle_mode = payload.get("viggleMode")
-        engine = payload.get("engine", VIGGLE_ENGINE_COMFYUI)
-        if not isinstance(engine, str):
-            raise ValueError("Viggle engine must be text.")
+        if payload.get("engine", "comfyui") != "comfyui":
+            raise ValueError("Viggle supports ComfyUI only.")
         refs = payload.get("refIds")
         resolution = payload.get("resolution")
         frames = payload.get("frames")
@@ -419,7 +415,7 @@ async def start_job(request: web.Request) -> web.Response:
         ):
             raise ValueError("Viggle refIds must be an array of image ids.")
         if not isinstance(resolution, str) or resolution not in VIGGLE_RESOLUTIONS:
-            raise ValueError("Viggle resolution must be 832x480 or 1344x768.")
+            raise ValueError("Viggle resolution must be 832x480.")
         if not isinstance(frames, int) or isinstance(frames, bool):
             raise ValueError("Viggle frames must be an integer.")
         if not isinstance(seed, int) or isinstance(seed, bool):
@@ -439,7 +435,7 @@ async def start_job(request: web.Request) -> web.Response:
             prompt=prompt,
             pins=tuple(pins),
         )
-        result = await manager.start_viggle(viggle_mode, engine, video, refs, fields)
+        result = await manager.start_viggle(viggle_mode, video, refs, fields)
     elif mode == "relayvsr":
         video = payload.get("videoId")
         scale = payload.get("scale")

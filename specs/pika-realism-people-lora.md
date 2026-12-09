@@ -13,12 +13,12 @@ SHA-256 `acc529601d2da117fb81179e76c56e488a3beab1171659d305f04fa3655b787e`, rank
 - Только вкладка Pika.
 - Сила — три кнопки: 0.6 / 0.8 / 1.0; по умолчанию LoRA выключена.
 - Триггер `r34l1sm` подставляется в начало промта автоматически, когда LoRA включена.
-- Файл входит в комплекты Pika для ComfyUI и Tela; оба используют pruned checkpoint.
+- Файл входит в Pika ComfyUI bundle на pruned checkpoint.
 
 ## Что изменится
 
 1. `config/models.lock.json`: ассет `h3_realism_people_lora` (`target: loras/h3-realism-people-t2v-i2v-r2v.safetensors`,
-   `required: false`) в обоих комплектах Pika.
+   `required: false`) в комплекте Pika.
 2. `features/pika`:
    - `PIKA_REALISM_STRENGTHS = (0.6, 0.8, 1.0)`, `PIKA_REALISM_TRIGGER = "r34l1sm"`;
    - `build_pika_ref2va_prompt(..., realism_strength: float | None = None)`: при значении добавляет узел

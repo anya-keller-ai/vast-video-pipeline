@@ -35,13 +35,6 @@
             "repository": "https://github.com/slmonker/ComfyUI-OpenH3Regenerate2KIC",
             "commit": "a85bd9664a752637c5ec88bf4b1930b4688fc251"
         },
-        "tela": {
-            "repository": "https://github.com/sfumato-ai/tela",
-            "release": "v0.5.8",
-            "asset": "tela-linux-x86_64-cu134.tar.gz",
-            "sha256": "ab84b6710b3d9aa44eea64bbae48359defa85a2e14bf0a6ed428a0d4b47b66b1",
-            "license": "BUSL-1.1"
-        },
         "viggle_remake_nodes": {
             "repository": "https://huggingface.co/Viggle/Viggle-Remake",
             "commit": "7e5be143702dd53b9154482de673b8519ed2d4d6",

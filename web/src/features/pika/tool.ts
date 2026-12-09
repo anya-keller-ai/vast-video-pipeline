@@ -7,8 +7,5 @@ export const PIKA_TOOL: ToolInfo<'pika'> = {
     facts: ['Ref2VA', '6 шагов', 'до 9 изображений', '24 fps'],
 }
 
-/** Each Pika engine has one bundle, using the pruned H3 transformer. */
-export const PIKA_BUNDLE_IDS = {
-    comfyui: 'pika_h3_flex_ref2va_pruned',
-    tela: 'pika_h3_flex_ref2va_pruned_tela',
-} as const
+/** Pika Ref2VA uses the pruned H3 bundle. */
+export const PIKA_BUNDLE_ID = 'pika_h3_flex_ref2va_pruned'

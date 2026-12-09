@@ -224,11 +224,14 @@ test('upscales an uploaded video in mock mode and downloads the WebM', async ({ 
     }
 })
 
-test('opens model tabs and H3 Regenerate without downloading on load or switching', async ({ page }) => {
+test('opens model tabs and H3 Regenerate without downloading on load or switching', async ({ page }, testInfo) => {
+    const baseURL = testInfo.project.use.baseURL
+    if (typeof baseURL !== 'string') throw new Error('Playwright baseURL must be configured.')
+    const localOrigin = new URL(baseURL).origin
     const externalRequests: string[] = []
     const bundleRequests: string[] = []
     page.on('request', (request) => {
-        if (!request.url().startsWith('http://127.0.0.1:4173/')) {
+        if (new URL(request.url()).origin !== localOrigin) {
             externalRequests.push(request.url())
         }
         if (new URL(request.url()).pathname.startsWith('/api/model-bundles')) {

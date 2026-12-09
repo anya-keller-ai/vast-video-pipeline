@@ -19,8 +19,8 @@ import { ResultPanel, createJobRunner } from '../jobs'
 import { ModelsCard } from '../models'
 import type { ModelBundleController } from '../models'
 import { runPikaJob } from './pika-api'
-import type { PikaEngine, PikaModelVariant, RealismStrength, RefImageSize } from './pika-api'
-import { PIKA_BUNDLE_IDS, PIKA_TOOL } from './tool'
+import type { PikaModelVariant, RealismStrength, RefImageSize } from './pika-api'
+import { PIKA_BUNDLE_ID, PIKA_TOOL } from './tool'
 
 // Limits of MiniMaxH3ReferenceToVideo inputs used by Pika Ref2VA.
 const MAX_IMAGES = 9
@@ -31,11 +31,6 @@ const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.m4v'
 const AUDIO_ACCEPT = 'audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/ogg,audio/aac,.wav,.mp3,.flac,.m4a,.ogg,.aac'
 
 type PikaMode = 'new' | 'refine'
-
-const ENGINE_OPTIONS = [
-    { value: 'comfyui', title: 'ComfyUI', description: 'Все возможности Pika, включая опорные кадры и уточнение черновика.' },
-    { value: 'tela', title: 'Tela', description: 'Движок C++/CUDA, по замерам авторов быстрее. Без опорных кадров и уточнения черновика.', meta: 'бета' },
-] as const
 
 type RealismChoice = 'off' | '0.6' | '0.8' | '1.0'
 
@@ -71,7 +66,6 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
     const [resolution, setResolution] = createSignal<H3Resolution>('standard')
     const [refImageSize, setRefImageSize] = createSignal<RefImageSize>('match')
     const modelVariant: PikaModelVariant = 'pruned'
-    const [engine, setEngine] = createSignal<PikaEngine>('comfyui')
     const [realism, setRealism] = createSignal<RealismChoice>('off')
     const [imageError, setImageError] = createSignal<string | null>(null)
     const [motionError, setMotionError] = createSignal<string | null>(null)
@@ -86,14 +80,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
     const busy = runner.busy
     const frameCount = () => h3FrameCountForDuration(duration())
     const guideLimit = () => frameCount() ?? 0
-    const tela = () => engine() === 'tela'
-    const bundleId = () => PIKA_BUNDLE_IDS[engine()]
-    // Tela has no frame guides and no draft refinement: those keep ComfyUI.
-    const engineLockReason = (): string | null => {
-        if (refine()) return '«Черновик → полный размер» работает только в ComfyUI.'
-        if (guides().length > 0) return 'Опорные кадры работают только в ComfyUI — убери их, чтобы выбрать Tela.'
-        return null
-    }
+    const bundleId = () => PIKA_BUNDLE_ID
     const bundle = () => props.models.bundle(bundleId())
     const edited = () => runner.reset()
 
@@ -141,7 +128,6 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
                 refImageSize: refImageSize(),
                 modelVariant,
                 realismStrength: REALISM_STRENGTHS[realism()],
-                engine: engine(),
                 draftToFull: refine(),
                 guides: guides(),
             }
@@ -258,7 +244,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
                 legend="Что делаем"
                 options={MODE_OPTIONS}
                 value={mode()}
-                disabled={busy() || tela()}
+                disabled={busy()}
                 columns={2}
                 onChange={(value) => {
                     setMode(value)
@@ -390,24 +376,6 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
 
             <FormSection step={step(3)} title="Параметры">
                 <RadioCards
-                    name="pika-engine"
-                    legend="Движок"
-                    options={ENGINE_OPTIONS}
-                    value={engine()}
-                    disabled={busy() || engineLockReason() !== null}
-                    columns={2}
-                    onChange={(value) => {
-                        setEngine(value)
-                        edited()
-                    }}
-                />
-                <Show when={engineLockReason()}>
-                    {(reason) => <p class="field__help">{reason()}</p>}
-                </Show>
-                <Show when={tela()}>
-                    <p class="field__help">Tela рендерит Pika на тех же int8-весах и LoRA; нужен свой комплект с видео-VAE int8. Опорные кадры и «Черновик → полный размер» доступны только в ComfyUI.</p>
-                </Show>
-                <RadioCards
                     name="pika-realism"
                     legend="Реализм лиц"
                     options={REALISM_OPTIONS}
@@ -479,7 +447,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
                 </div>
             </FormSection>
 
-            <Show when={real() && !tela()}>
+            <Show when={real()}>
                 <FormSection
                     step={step(4)}
                     title="Опорные кадры"

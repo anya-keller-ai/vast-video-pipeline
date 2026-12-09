@@ -152,21 +152,12 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 
 - Вкладка «Перерисовка» → «Viggle Remake»: режимы swap (замена людей) и edit (всё остальное), 1–4 референса (<Picture N>), pin-кадры по одному на референс, длина 90–345 кадров по сетке 17n+5, seed и промт в шестисекционном формате. Кнопка «Вставить шаблон» кладёт каркас из примеров Viggle.
 - Веса: int8-файлы Viggle (LoRA уже вшита), по 21 ГБ на режим, `viggle_remake_{swap,edit}`. Текстовый энкодер и VAE — общие с H3.
-- Движок: ComfyUI (граф из pinned workflow `workflows/viggle-remake/`) или Tela (`--preset viggle-remake --remake on`). 1344×768 доступно только в Tela; ComfyUI ограничен короткой стороной 736.
+- Выполнение — через ComfyUI по pinned workflow `workflows/viggle-remake/`; единственное поддерживаемое разрешение — 832×480.
 - Не проверено на GPU: запуск, качество и совместимость int8 с узлами ComfyUI-Viggle-Remake.
-
-## Pika: движок Tela
-
-- В шаге «Параметры» Pika выбор «Движок: ComfyUI / Tela», по умолчанию ComfyUI. API — поле `engine` режима `pika`: `comfyui` или `tela`; `tela` вместе с `guides` или `draftToFull` даёт 400.
-- Tela — `sfumato-ai/tela` `v0.5.8` (BUSL-1.1; бесплатно для бизнеса с оборотом до $1 млн), бинарник `/opt/tela/bin/tela` в образе, архив проверяется по SHA-256 из `config/components.lock.json`.
-- Backend запускает `tela render` на pruned int8 checkpoint и int8 text encoder, LoRA Pika `:1.0:fold` и «Реализм лиц» `:<сила>:fold`, `--sampler lcm` с узлами Pika, `--ref` картинок (`match` → площадь кадра в Мп), видео и аудио, `--size`, `--frames`, `--seed`, `--audio generate`, промт из файла. Модели ищутся по абсолютным путям и через `COMFYUI_MODELS`; `TELA_MODELS` — свой каталог Tela.
-- Перед запуском — пустая очередь ComfyUI, затем `POST /free` ComfyUI, чтобы освободить видеопамять; пока идёт рендер Tela, новые задачи ComfyUI не запускаются. Отмена завершает группу процессов Tela. Статус показывает последнюю строку вывода Tela; процента нет.
-- Единственный комплект Tela `pika_h3_flex_ref2va_pruned_tela` использует pruned checkpoint и включает дополнительный видео-VAE `minimax_h3_video_vae_int8_convrot.safetensors` для Tela; H3-VAE-MT отдельно используется ComfyUI workflow.
-- Не проверено на GPU: формат наших LoRA, качество и скорость относительно ComfyUI.
 
 ## Pika: «Реализм лиц»
 
-- Необязательная LoRA `fal/MiniMax-H3-Realism-People-LoRA` @ `039cc857` (`h3-realism-people-t2v-i2v-r2v.safetensors`, 131 МБ, rank 32, MiniMax H3 Community License) входит в комплекты Pika для ComfyUI и Tela; оба используют pruned checkpoint.
+- Необязательная LoRA `fal/MiniMax-H3-Realism-People-LoRA` @ `039cc857` (`h3-realism-people-t2v-i2v-r2v.safetensors`, 131 МБ, rank 32, MiniMax H3 Community License) входит в Pika ComfyUI bundle на pruned checkpoint.
 - В шаге «Параметры» выбор «Выкл» / «Мягко 0.6» / «Средне 0.8» / «Полностью 1.0»; API — поле `realismStrength` режима `pika` (`null`, 0.6, 0.8, 1.0, иначе 400).
 - При включении граф добавляет `LoraLoaderModelOnly` (узел 17) после LoRA Pika, сэмплер и guider «Черновик → полный размер» берут модель из него; промт автоматически начинается с триггера `r34l1sm`, если он уже не написан.
 - Не проверено на GPU: совместное действие с LoRA Pika и работа на int8/pruned модели (LoRA обучена на полной H3).

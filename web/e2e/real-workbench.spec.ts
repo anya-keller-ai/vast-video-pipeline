@@ -275,7 +275,7 @@ test('real Pika mode sends prompt, all nine images and video then previews serve
         referenceImageIds: Array.from({ length: 9 }, () => expect.any(String) as unknown), referenceVideoId: expect.any(String),
         referenceAudioIds: [expect.any(String) as unknown, expect.any(String) as unknown],
         durationSeconds: 8, resolution: 'draft', seed: expect.any(Number), refImageSize: 'match',
-        modelVariant: 'pruned', realismStrength: null, engine: 'comfyui', draftToFull: false, draftVideoId: null,
+        modelVariant: 'pruned', realismStrength: null, draftToFull: false, draftVideoId: null,
     })
     await expect(page.getByText('Mock', { exact: true })).toHaveCount(0)
 })
@@ -291,29 +291,6 @@ test('real mode sends the RelayVSR scale without other upscale fields', async ({
         await expectRealOutput(page, 'upscale')
         expect(requests.at(-1)).toEqual({ mode: 'relayvsr', videoId: expect.any(String), scale })
     }
-})
-
-test('real Pika mode renders with the Tela engine and its own bundle', async ({ page }) => {
-    const requests = await mockRealApi(page)
-    await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
-    await expect(page.getByRole('radio', { name: /^ComfyUI/ })).toBeChecked()
-    await expect(page.getByRole('heading', { name: 'Опорные кадры' })).toBeVisible()
-    await page.getByRole('radio', { name: /^Tela/ }).check()
-    await expect(page.getByRole('region', { name: 'Комплект Pika H3 Flex · Ref2VA · Tela' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Опорные кадры' })).toHaveCount(0)
-    await expect(page.getByRole('radio', { name: /^Черновик → полный размер/ })).toBeDisabled()
-    await promptBox(page).fill('<Picture 1> walks through a garden.')
-    await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
-    await expectRealOutput(page, 'generation')
-    expect(requests.at(-1)).toEqual(expect.objectContaining({ mode: 'pika', engine: 'tela', modelVariant: 'pruned' }))
-    expect(requests.at(-1)).not.toHaveProperty('guides')
-})
-
-test('Tela is locked while ComfyUI-only Pika features are in use', async ({ page }) => {
-    await mockRealApi(page)
-    await page.getByRole('radio', { name: /^Черновик → полный размер/ }).check()
-    await expect(page.getByRole('radio', { name: /^Tela/ })).toBeDisabled()
-    await expect(page.getByText('«Черновик → полный размер» работает только в ComfyUI.')).toBeVisible()
 })
 
 test('real Pika mode sends the chosen realism LoRA strength', async ({ page }) => {
@@ -336,6 +313,7 @@ test('real Pika mode uses the pruned model and its bundle by default', async ({ 
     await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
     await expectRealOutput(page, 'generation')
     expect(requests.at(-1)).toEqual(expect.objectContaining({ mode: 'pika', modelVariant: 'pruned' }))
+    expect(requests.at(-1)).not.toHaveProperty('engine')
 })
 
 test('real mode sends audio references from the Pika tab', async ({ page }) => {

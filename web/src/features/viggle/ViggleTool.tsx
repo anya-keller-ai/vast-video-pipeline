@@ -6,7 +6,7 @@ import { ModelsCard } from '../models'
 import type { ModelBundleController } from '../models'
 import { VIGGLE_PROMPT_TEMPLATE } from './prompt-template'
 import { VIGGLE_FRAME_OPTIONS, parsePins, runViggleJob } from './viggle-api'
-import type { ViggleEngine, ViggleMode, ViggleResolution } from './viggle-api'
+import type { ViggleMode } from './viggle-api'
 import { VIGGLE_TOOL, viggleBundleId } from './tool'
 
 const MAX_REFERENCES = 4
@@ -15,21 +15,11 @@ const MODE_OPTIONS = [
     { value: 'swap', title: 'Замена', description: 'Заменить людей или персонажей.' },
     { value: 'edit', title: 'Редактирование', description: 'Убрать или добавить объект, сменить фон, погоду, свет, стиль.' },
 ] as const
-const RESOLUTION_OPTIONS = [
-    { value: '832x480', title: '832×480', description: 'Быстрее и легче по памяти.' },
-    { value: '1344x768', title: '1344×768', description: 'Только в Tela; в ComfyUI недоступно.' },
-] as const
-const ENGINE_OPTIONS = [
-    { value: 'comfyui', title: 'ComfyUI', description: 'Граф из pinned workflow Viggle.' },
-    { value: 'tela', title: 'Tela', description: 'Движок C++/CUDA, те же веса.' },
-] as const
 
 export function ViggleTool(props: { active: boolean; kicker: string; models: ModelBundleController }) {
     const real = () => props.models.realConnection() === true
     const runner = createJobRunner('generation', real)
     const [mode, setMode] = createSignal<ViggleMode>('swap')
-    const [engine, setEngine] = createSignal<ViggleEngine>('comfyui')
-    const [resolution, setResolution] = createSignal<ViggleResolution>('832x480')
     const [source, setSource] = createSignal<File | null>(null)
     const [sourceError, setSourceError] = createSignal<string | null>(null)
     const [references, setReferences] = createSignal<File[]>([])
@@ -40,7 +30,6 @@ export function ViggleTool(props: { active: boolean; kicker: string; models: Mod
     const busy = runner.busy
     const bundleId = () => viggleBundleId(mode())
     const pins = () => parsePins(pinsText())
-    const comfyBlocked = () => engine() === 'comfyui' && resolution() === '1344x768'
 
     const blockedReason = (): string | null => {
         if (real()) {
@@ -56,7 +45,6 @@ export function ViggleTool(props: { active: boolean; kicker: string; models: Mod
         if (pinList === null) return 'Pin-кадры — целые номера через запятую.'
         if (pinList.length > 0 && pinList.length !== references().length) return 'Один pin на каждый референс или пусто.'
         if (pinList.some((pin) => pin >= frames())) return `Pin должен быть меньше числа кадров (${frames()}).`
-        if (comfyBlocked()) return '1344×768 доступно только в Tela.'
         return null
     }
 
@@ -73,10 +61,9 @@ export function ViggleTool(props: { active: boolean; kicker: string; models: Mod
         }
         const options = {
             mode: mode(),
-            engine: engine(),
             source: file,
             references: references(),
-            resolution: resolution(),
+            resolution: '832x480' as const,
             frames: frames(),
             seed: seed(),
             prompt: prompt().trim(),
@@ -196,30 +183,10 @@ export function ViggleTool(props: { active: boolean; kicker: string; models: Mod
             </FormSection>
 
             <FormSection step={3} title="Параметры">
-                <RadioCards
-                    name="viggle-engine"
-                    legend="Движок"
-                    options={ENGINE_OPTIONS}
-                    value={engine()}
-                    disabled={busy()}
-                    columns={2}
-                    onChange={(value) => {
-                        setEngine(value)
-                        runner.reset()
-                    }}
-                />
-                <RadioCards
-                    name="viggle-resolution"
-                    legend="Разрешение"
-                    options={RESOLUTION_OPTIONS}
-                    value={resolution()}
-                    disabled={busy()}
-                    columns={2}
-                    onChange={(value) => {
-                        setResolution(value)
-                        runner.reset()
-                    }}
-                />
+                <div class="field">
+                    <span class="field__label">Разрешение</span>
+                    <p class="field__help">832×480 · ComfyUI</p>
+                </div>
                 <div class="field-grid">
                     <div class="field">
                         <label class="field__label" for="viggle-frames">Кадров</label>
@@ -289,7 +256,7 @@ export function ViggleTool(props: { active: boolean; kicker: string; models: Mod
                 busyLabel={real() ? 'Обрабатываю…' : 'Готовлю демо…'}
                 busy={busy()}
                 blockedReason={blockedReason()}
-                note={real() ? 'Модель выполнится на GPU выбранным движком.' : 'Демо-режим: модели и GPU не запускаются.'}
+                note={real() ? 'Модель выполнится на GPU через ComfyUI.' : 'Демо-режим: модели и GPU не запускаются.'}
                 onRun={run}
             />
         </ToolPage>

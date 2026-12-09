@@ -43,19 +43,6 @@
             "loader": "comfyui-vae"
         },
         {
-            "id": "h3_video_vae_int8",
-            "repository": "Comfy-Org/MiniMax-H3",
-            "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
-            "source": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
-            "target": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
-            "bytes": 2811065184,
-            "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e",
-            "required": false,
-            "license_review": "Проверить условия model card перед коммерческим использованием.",
-            "format": "safetensors-int8-convrot",
-            "loader": "tela-video-vae"
-        },
-        {
             "id": "h3_text_encoder_int8",
             "repository": "Comfy-Org/MiniMax-H3",
             "source": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
@@ -423,24 +410,6 @@
             "runtime": "comfyui",
             "workflows": [
                 "pika_h3_flex_ref2va"
-            ],
-            "execution_enabled": true
-        },
-        {
-            "id": "pika_h3_flex_ref2va_pruned_tela",
-            "title": "Pika H3 Flex · Ref2VA · Tela",
-            "assets": [
-                "h3_audio_vae",
-                "h3_video_vae",
-                "h3_diffusion_ref2va_pruned_int8",
-                "h3_text_encoder_int8",
-                "pika_h3_flex_ref2va_lora",
-                "h3_realism_people_lora",
-                "h3_video_vae_int8"
-            ],
-            "runtime": "tela",
-            "workflows": [
-                "pika_tela_ref2va"
             ],
             "execution_enabled": true
         },

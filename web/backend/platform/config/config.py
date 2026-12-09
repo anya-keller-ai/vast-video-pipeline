@@ -35,8 +35,6 @@ class Settings:
     static_root: Path
     min_free_bytes: int
     readiness_poll_seconds: float
-    tela_bin: Path
-    tela_models_root: Path
     upload_bundle_max_bytes: int = DEFAULT_UPLOAD_BUNDLE_MAX_BYTES
 
     @classmethod
@@ -91,14 +89,9 @@ class Settings:
             static_root=root / "web" / "dist",
             min_free_bytes=min_free_bytes,
             readiness_poll_seconds=poll_seconds,
-            tela_bin=Path(values.get("TELA_BIN", "/opt/tela/bin/tela")).expanduser(),
-            # Tela's own writable root; model lookup falls back to model_root.
             upload_bundle_max_bytes=_positive_int(
                 values.get("UPLOAD_BUNDLE_MAX_BYTES"), DEFAULT_UPLOAD_BUNDLE_MAX_BYTES
             ),
-            tela_models_root=Path(
-                values.get("TELA_MODELS", str(data_root / "tela" / "models"))
-            ).expanduser(),
         )
 
 

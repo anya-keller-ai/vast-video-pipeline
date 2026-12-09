@@ -1,4 +1,4 @@
-"""Viggle Remake: request checks, ComfyUI graph from the pinned workflow, Tela args."""
+"""Viggle Remake request checks and ComfyUI graph construction."""
 
 from __future__ import annotations
 
@@ -6,20 +6,15 @@ import copy
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import cast
 
 from ...platform.comfy import ComfyPrompt
 from ...platform.config import WORKFLOWS_ROOT
-from ...platform.model_registry import model_target
 
 VIGGLE_MODES = ("swap", "edit")
 VIGGLE_RESOLUTIONS: dict[str, tuple[int, int]] = {
     "832x480": (832, 480),
-    "1344x768": (1344, 768),
 }
-# ComfyUI's RemakeConditioning caps the short edge at 736; 1344x768 is Tela-only.
-COMFY_MAX_SHORT_EDGE = 736
 VIGGLE_MIN_FRAMES = 90
 VIGGLE_MAX_FRAMES = 345
 VIGGLE_MAX_REFS = 4
@@ -31,16 +26,10 @@ WORKFLOW_FILES: dict[str, str] = {
     "swap": "remake_swap_api.json",
     "edit": "remake_edit_api.json",
 }
-VIGGLE_TELA_PRESET = "viggle-remake"
-VIGGLE_ENGINE_TELA = "tela"
-VIGGLE_ENGINE_COMFYUI = "comfyui"
-VIGGLE_ENGINES = (VIGGLE_ENGINE_COMFYUI, VIGGLE_ENGINE_TELA)
 VIGGLE_INT8_ASSET = {
     "swap": "viggle_remake_swap_int8",
     "edit": "viggle_remake_edit_int8",
 }
-VIGGLE_TEXT_ENCODER_ASSET = "h3_text_encoder_int8"
-VIGGLE_VIDEO_VAE_INT8_ASSET = "h3_video_vae_int8"
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,22 +43,12 @@ class ViggleRequest:
     pins: tuple[int, ...]
     refs: tuple[str, ...]
     source: str
-    engine: str
 
     def validate(self) -> None:
         if self.mode not in VIGGLE_MODES:
             raise ValueError("Viggle: swap или edit.")
-        if self.engine not in VIGGLE_ENGINES:
-            raise ValueError("Viggle: движок comfyui или tela.")
         if (self.width, self.height) not in VIGGLE_RESOLUTIONS.values():
-            raise ValueError("Viggle: разрешение 832×480 или 1344×768.")
-        if (
-            self.engine == VIGGLE_ENGINE_COMFYUI
-            and min(self.width, self.height) > COMFY_MAX_SHORT_EDGE
-        ):
-            raise ValueError(
-                "В ComfyUI доступно до 1280×736; 1344×768 — только в Tela."
-            )
+            raise ValueError("Viggle: разрешение 832×480.")
         if (
             not VIGGLE_MIN_FRAMES <= self.frames <= VIGGLE_MAX_FRAMES
             or (self.frames - 5) % 17
@@ -193,59 +172,3 @@ def build_viggle_comfy_prompt(
     for index in range(len(ref_filenames) + 1, VIGGLE_MAX_REFS + 1):
         conditioning.pop(f"ref_{index}", None)
     return cast(ComfyPrompt, graph)
-
-
-def build_tela_viggle_args(
-    binary: Path,
-    model_root: Path,
-    request: ViggleRequest,
-    source: Path,
-    refs: Sequence[Path],
-    prompt_file: Path,
-    output: Path,
-) -> list[str]:
-    """`tela render` with the Viggle Remake preset; the source video is a guide."""
-    request.validate()
-    if len(refs) != len(request.refs):
-        raise ValueError("Viggle: число файлов не совпадает с референсами.")
-
-    def model_path(asset: str) -> str:
-        return str(model_root / model_target(asset))
-
-    args = [
-        str(binary),
-        "render",
-        "--preset",
-        VIGGLE_TELA_PRESET,
-        "--checkpoint",
-        model_path(VIGGLE_INT8_ASSET[request.mode]),
-        "--text-encoder",
-        model_path(VIGGLE_TEXT_ENCODER_ASSET),
-        "--remake",
-        "on",
-        "--quant",
-        "dit=int8",
-        "--ref",
-        str(source),
-    ]
-    for ref in refs:
-        args += ["--ref", str(ref)]
-    if request.pins:
-        args += ["--pins", ",".join(str(pin) for pin in request.pins)]
-    args += [
-        "--audio",
-        "forced",
-        "--size",
-        f"{request.width}x{request.height}",
-        "--frames",
-        str(request.frames),
-        "--seed",
-        str(request.seed),
-        "--preview",
-        "off",
-        "--prompt",
-        f"@{prompt_file}",
-        "-o",
-        str(output),
-    ]
-    return args

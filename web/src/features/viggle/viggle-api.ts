@@ -2,12 +2,10 @@ import { runJob } from '../jobs'
 import type { JobProgressListener, JobRequestBody, RealJobProgress } from '../jobs'
 
 export type ViggleMode = 'swap' | 'edit'
-export type ViggleEngine = 'comfyui' | 'tela'
-export type ViggleResolution = '832x480' | '1344x768'
+export type ViggleResolution = '832x480'
 
 export interface ViggleOptions {
     mode: ViggleMode
-    engine: ViggleEngine
     source: File
     references: readonly File[]
     resolution: ViggleResolution
@@ -26,7 +24,6 @@ export function runViggleJob(options: ViggleOptions, onUpdate: JobProgressListen
         return {
             mode: 'viggle',
             viggleMode: options.mode,
-            engine: options.engine,
             videoId,
             refIds,
             resolution: options.resolution,

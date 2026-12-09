@@ -12,7 +12,7 @@ ComfyUI возвращает `prompt_outputs_failed_validation`: `VAEDecodeTiled
 Значения 64 и 8 соответствуют defaults в сохранённой схеме ComfyUI для `VAEDecodeTiled` (`web/backend/features/open_h3/fixtures/comfyui_8c0b9b2e_dynamic_nodes.json`). Граф `nvidia_regenerate_2k` не менять: он не содержит этот узел.
 
 ## Ограничения
-- Только Open-H3 workflow и соответствующие проверки; не менять модель, VAE, tile size/overlap, интерфейс, другие маршруты или Tela.
+- Только Open-H3 workflow и соответствующие проверки; не менять модель, VAE, tile size/overlap, интерфейс и другие маршруты.
 - Не запускать GPU-инференс и не выполнять удалённые изменения для этого исправления.
 
 ## Проверки и критерии успеха

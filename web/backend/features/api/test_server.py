@@ -130,7 +130,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         bundle_data = cast(dict[str, object], payload)
         self.assertEqual(bundle_data["activeDownloadBundleId"], None)
         bundles = cast(list[object], bundle_data["bundles"])
-        self.assertEqual(len(bundles), 12)
+        self.assertEqual(len(bundles), 11)
 
     async def test_model_download_requires_explicit_endpoint_action(self) -> None:
         manager = self.client.app[MODEL_BUNDLES_KEY]
@@ -161,6 +161,20 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(response.status, 409)
 
+    async def test_pika_rejects_unsupported_engine(self) -> None:
+        response = await self.client.post(
+            "/api/jobs",
+            json={
+                "mode": "pika",
+                "prompt": "scene",
+                "referenceImageIds": ["one"],
+                "durationSeconds": 5,
+                "seed": 1,
+                "engine": "unsupported",
+            },
+        )
+        self.assertEqual(response.status, 400)
+
     async def test_pika_passes_references_duration_and_seed_to_manager(self) -> None:
         manager = self.client.app[JOBS_KEY]
         start = AsyncMock(return_value={"id": "abc", "status": "queued"})
@@ -181,7 +195,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                     "draftVideoId": "draft",
                     "modelVariant": "pruned",
                     "realismStrength": 0.8,
-                    "engine": "tela",
+                    "engine": "comfyui",
                 },
             )
         self.assertEqual(response.status, 202)
@@ -199,8 +213,25 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             "draft",
             "pruned",
             0.8,
-            "tela",
         )
+
+    async def test_viggle_rejects_unsupported_engine(self) -> None:
+        response = await self.client.post(
+            "/api/jobs",
+            json={
+                "mode": "viggle",
+                "videoId": "source",
+                "viggleMode": "swap",
+                "refIds": ["ref"],
+                "resolution": "832x480",
+                "frames": 90,
+                "seed": 1,
+                "prompt": "<Video 1>",
+                "pins": [],
+                "engine": "unsupported",
+            },
+        )
+        self.assertEqual(response.status, 400)
 
     async def test_pika_requires_a_draft_video_only_when_refinement_is_enabled(
         self,
