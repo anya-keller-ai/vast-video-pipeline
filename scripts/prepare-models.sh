@@ -170,6 +170,18 @@ process_model() {
 	echo "DONE $model_id"
 }
 
+failure_log="$model_root/.staging/last-failures.txt"
+mkdir -p "$(dirname "$failure_log")"
+: >"$failure_log"
+
+# Parallel jobs cannot report which model failed through `wait -n`; each failure is recorded here.
+record_failure() {
+	local model_id
+	model_id=$(cut -f1 <<<"$1")
+	echo "FAILED $model_id" >&2
+	echo "$model_id" >>"$failure_log"
+}
+
 max_jobs=${MODEL_DOWNLOAD_JOBS:-3}
 if ! [[ "$max_jobs" =~ ^[1-9][0-9]*$ ]]; then
 	echo "ERROR: MODEL_DOWNLOAD_JOBS must be a positive integer: $max_jobs" >&2
@@ -195,7 +207,7 @@ for entry in "${entries[@]}"; do
 			break
 		fi
 	fi
-	process_model "$entry" &
+	(process_model "$entry" || record_failure "$entry") &
 	running=$((running + 1))
 done
 while ((running > 0)); do
@@ -207,6 +219,7 @@ done
 
 if ((failed)); then
 	echo "ERROR: model bundle preparation failed; partial and staged files are preserved." >&2
+	echo "Failed models: $(paste -sd, "$failure_log")" >&2
 	exit 1
 fi
 echo "Selected model bundle is ready in $model_root."
