@@ -117,7 +117,7 @@ RUN chmod +x /opt/vast/scripts/*.sh \
     && rm -rf /opt/ComfyUI/models \
     && ln -s /workspace/ComfyUI/models /opt/ComfyUI/models \
     && python -m compileall -q /opt/ComfyUI/custom_nodes/workbench_interpolate /opt/ComfyUI/custom_nodes/workbench_relayvsr /opt/ComfyUI/workbench_video /opt/ComfyUI/custom_nodes/workbench_h3 /opt/vast/web/backend \
-    && PYTHONPATH=/opt/ComfyUI:/opt/ComfyUI/custom_nodes python -c "import asyncio, workbench_relayvsr; extension = asyncio.run(workbench_relayvsr.comfy_entrypoint()); nodes = asyncio.run(extension.get_node_list()); assert [node.__name__ for node in nodes] == ['WorkbenchRelayVSRStream']; nodes[0].define_schema()" \
+    && PYTHONPATH=/opt/ComfyUI:/opt/ComfyUI/custom_nodes python -c "import sys; sys.argv = ['python', '--cpu']; import comfy.options; comfy.options.enable_args_parsing(); import asyncio, workbench_relayvsr; extension = asyncio.run(workbench_relayvsr.comfy_entrypoint()); nodes = asyncio.run(extension.get_node_list()); assert [node.__name__ for node in nodes] == ['WorkbenchRelayVSRStream']; nodes[0].define_schema()" \
     && python -c "import aiohttp, sys; major, minor = (int(part) for part in aiohttp.__version__.split('.')[:2]); sys.exit(0 if (major, minor) >= (3, 12) and major < 4 else 'aiohttp 3.12+ (<4) is required, found ' + aiohttp.__version__)" \
     && PYTHONPATH=/opt/vast python -c "import web.backend.application" \
     && test -f /opt/vast/web/dist/index.html
