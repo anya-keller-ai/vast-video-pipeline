@@ -58,7 +58,10 @@ class TelaPikaArgsTests(unittest.TestCase):
             flag_values(args, "--text-encoder"),
             ["/models/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors"],
         )
-        self.assertEqual(flag_values(args, "--quant"), ["dit=int8"])
+        self.assertEqual(
+            flag_values(args, "--quant"),
+            ["dit=int8", "vae-video-dec=int8:bf16"],
+        )
         self.assertEqual(
             flag_values(args, "--lora"),
             ["/models/loras/pika_h3_flex_ref2va_comfy_bf16.safetensors:1.0:fold"],

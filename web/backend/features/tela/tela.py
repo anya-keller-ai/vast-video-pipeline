@@ -23,6 +23,7 @@ COMFYUI_ENGINE = "comfyui"
 TELA_ENGINE = "tela"
 PIKA_ENGINES = (COMFYUI_ENGINE, TELA_ENGINE)
 TELA_TEXT_ENCODER_ASSET = "h3_text_encoder_int8"
+TELA_VIDEO_VAE_DECODER_QUANTIZATION = "vae-video-dec=int8:bf16"
 TELA_BUNDLE_SUFFIX = "_tela"
 TELA_STATUS_LIMIT = 200
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
@@ -57,7 +58,7 @@ def build_tela_pika_args(
     prompt_file: Path,
     output: Path,
 ) -> list[str]:
-    """Mirror the ComfyUI Pika graph: int8 base, folded LoRAs, LCM on Pika sigmas."""
+    """Use Comfy's sampler with high-fidelity Tela VAE decoding."""
     if not render.reference_images and render.reference_video is None:
         raise ValueError("Pika Ref2VA требует изображение или видео-референс.")
     if render.ref_image_size not in ("match", "max"):
@@ -78,6 +79,8 @@ def build_tela_pika_args(
         model_path(TELA_TEXT_ENCODER_ASSET),
         "--quant",
         "dit=int8",
+        "--quant",
+        TELA_VIDEO_VAE_DECODER_QUANTIZATION,
         "--lora",
         f"{model_path(PIKA_LORA_ASSET)}:1.0:fold",
     ]
