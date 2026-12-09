@@ -278,6 +278,22 @@
           "widget": {
             "name": "overlap"
           }
+        },
+        {
+          "name": "temporal_size",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "temporal_size"
+          }
+        },
+        {
+          "name": "temporal_overlap",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "temporal_overlap"
+          }
         }
       ],
       "outputs": [
@@ -294,7 +310,9 @@
       },
       "widgets_values": [
         512,
-        64
+        64,
+        64,
+        8
       ],
       "title": "Tiled H3 VAE decode"
     },

@@ -228,7 +228,17 @@ class ModelManifestTests(unittest.TestCase):
         self.assertTrue(pika.execution_enabled)
         self.assertEqual(
             set(pika.asset_ids) - set(bundles_by_id["h3_base"].asset_ids),
-            {"pika_h3_flex_ref2va_lora", "h3_realism_people_lora"},
+            {
+                "pika_h3_flex_ref2va_lora",
+                "h3_realism_people_lora",
+                "h3_video_vae_comfy_org_fp16",
+            },
+        )
+        self.assertNotIn("h3_video_vae", pika.asset_ids)
+        self.assertIn("h3_video_vae", bundles_by_id["open_h3_ic"].asset_ids)
+        self.assertNotIn(
+            "h3_video_vae_comfy_org_fp16",
+            bundles_by_id["open_h3_ic"].asset_ids,
         )
         self.assertNotIn("h3_fun_inpaint", bundles_by_id)
         self.assertFalse(
@@ -299,6 +309,27 @@ class ModelManifestTests(unittest.TestCase):
         self.assertEqual(
             video_vae.sha256,
             "025977a74aef117795f030388b0cafd07e7dd1356d39310d6f17c803c17184ce",
+        )
+
+    def test_locks_official_comfy_org_fp16_video_vae(self) -> None:
+        manifest_path = PROJECT_ROOT / "config" / "models.lock.json"
+        video_vae = next(
+            model
+            for model in load_model_registry(manifest_path).assets
+            if model.id == "h3_video_vae_comfy_org_fp16"
+        )
+
+        self.assertEqual(video_vae.repository, "Comfy-Org/MiniMax-H3")
+        self.assertEqual(video_vae.revision, "4b53a35191437de05370da548e59aeabe2a5a09a")
+        self.assertEqual(video_vae.source, "vae/minimax_h3_video_vae_fp16.safetensors")
+        self.assertEqual(
+            video_vae.target,
+            "vae/minimax_h3_video_vae_comfy_org_fp16.safetensors",
+        )
+        self.assertEqual(video_vae.bytes, 5_207_808_496)
+        self.assertEqual(
+            video_vae.sha256,
+            "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
         )
 
     def test_rejects_duplicate_model_ids(self) -> None:

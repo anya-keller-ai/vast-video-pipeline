@@ -82,7 +82,7 @@ def build_tela_pika_args(
         "--quant",
         TELA_VIDEO_VAE_DECODER_QUANTIZATION,
         "--lora",
-        f"{model_path(PIKA_LORA_ASSET)}:1.0:fold",
+        f"{model_path(PIKA_LORA_ASSET)}:1.0:branch",
     ]
     if render.realism_strength is not None:
         args += [

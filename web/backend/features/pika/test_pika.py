@@ -26,6 +26,10 @@ class PikaWorkflowTests(unittest.TestCase):
         graph = self.build()
         lora = graph["6"]["inputs"]
         self.assertEqual(graph["6"]["class_type"], "LoraLoaderModelOnly")
+        self.assertEqual(
+            graph["3"]["inputs"]["vae_name"],
+            model_filename("h3_video_vae_comfy_org_fp16"),
+        )
         self.assertEqual(lora["lora_name"], model_filename("pika_h3_flex_ref2va_lora"))
         self.assertEqual(graph["8"]["inputs"]["model"], ["6", 0])
         self.assertEqual(graph["9"]["class_type"], "ManualSigmas")

@@ -84,6 +84,23 @@ class OpenH3WorkflowTests(unittest.TestCase):
                 self.assertNotIn("LynnRealH3VAELoader", types)
                 self.assertNotIn("MiniMaxH3LatentUpscaleWithModel", types)
 
+    def test_static_tiled_vae_workflows_include_temporal_inputs(self) -> None:
+        for route in (
+            "open_h3_ic_2k",
+            "open_h3_ic_4k",
+            "latent_upscale_2k_to_4k",
+        ):
+            with self.subTest(route=route):
+                workflow = load_open_h3_workflow(route)
+                vae = _node(workflow, "VAEDecodeTiled")
+                inputs = vae.get("inputs")
+                self.assertIsInstance(inputs, list)
+                input_values = cast(list[object], inputs)
+                input_names = [_mapping(value)["name"] for value in input_values]
+                self.assertIn("temporal_size", input_names)
+                self.assertIn("temporal_overlap", input_names)
+                self.assertEqual(vae.get("widgets_values"), [512, 64, 64, 8])
+
     def test_workflow_model_choices_match_manifest_root_targets(self) -> None:
         for route in ROUTE_KEYS:
             with self.subTest(route=route):
@@ -98,6 +115,28 @@ class OpenH3WorkflowTests(unittest.TestCase):
                         ):
                             self.assertNotIn("/", value)
                             self.assertNotIn("\\\\", value)
+
+    def test_readiness_requires_tiled_vae_temporal_fields(self) -> None:
+        for field in ("temporal_size", "temporal_overlap"):
+            with self.subTest(field=field):
+                info = copy.deepcopy(_object_info("open_h3_ic_2k"))
+                vae_info = _mapping(info["VAEDecodeTiled"])
+                input_schema = _mapping(vae_info["input"])
+                required = _mapping(input_schema["required"])
+                _ = required.pop(field)
+                input_order = _mapping(vae_info["input_order"])
+                input_order["required"] = [
+                    value
+                    for value in cast(list[object], input_order["required"])
+                    if value != field
+                ]
+
+                inspection = inspect_open_h3_readiness("open_h3_ic_2k", info)
+
+                self.assertEqual(
+                    inspection.schema_issues,
+                    (f"VAEDecodeTiled: отсутствуют поля схемы {field}.",),
+                )
 
     def test_license_issues_are_warnings_that_do_not_block_readiness(
         self,
@@ -151,6 +190,15 @@ class OpenH3WorkflowTests(unittest.TestCase):
                     self.assertEqual(upscaler["inputs"]["mode"], "target dimensions")
                     self.assertIn("mode.width", upscaler["inputs"])
                     self.assertIn("mode.height", upscaler["inputs"])
+                    tiled_vae = next(
+                        node
+                        for node in graph.values()
+                        if node["class_type"] == "VAEDecodeTiled"
+                    )
+                    self.assertEqual(tiled_vae["inputs"]["tile_size"], 512)
+                    self.assertEqual(tiled_vae["inputs"]["overlap"], 64)
+                    self.assertEqual(tiled_vae["inputs"]["temporal_size"], 64)
+                    self.assertEqual(tiled_vae["inputs"]["temporal_overlap"], 8)
 
     def test_ic_frame_count_matches_pinned_node_temporal_grid(self) -> None:
         for route in ("open_h3_ic_2k", "open_h3_ic_4k"):

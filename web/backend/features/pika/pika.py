@@ -18,6 +18,7 @@ from ..h3 import (
 PIKA_MAX_REFERENCE_IMAGES = 9  # limit of MiniMaxH3ReferenceToVideo ref_images
 PIKA_REF_IMAGE_SIZES = ("match", "max")
 PIKA_LORA_ASSET = "pika_h3_flex_ref2va_lora"
+PIKA_VIDEO_VAE_ASSET = "h3_video_vae_comfy_org_fp16"
 PIKA_SAMPLER = "lcm"
 # Exact six-step schedule from the official Pika H3 Flex ComfyUI template.
 PIKA_SIGMAS = "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0"
@@ -133,6 +134,7 @@ def build_pika_ref2va_prompt(
         resolution=H3_DEFAULT_RESOLUTION if draft_to_full else resolution,
         guides=() if draft_to_full else guides,
         diffusion_asset=diffusion_asset,
+        video_vae_asset=PIKA_VIDEO_VAE_ASSET,
     )
     graph["6"] = node(
         "LoraLoaderModelOnly",

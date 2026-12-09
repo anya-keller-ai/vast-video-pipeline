@@ -65,7 +65,12 @@ WIDGET_NAMES = {
         "device",
         "precision",
     ),
-    "VAEDecodeTiled": ("tile_size", "overlap"),
+    "VAEDecodeTiled": (
+        "tile_size",
+        "overlap",
+        "temporal_size",
+        "temporal_overlap",
+    ),
 }
 
 
@@ -142,6 +147,8 @@ def object_info(route: str) -> dict[str, object]:
                 {
                     "tile_size": ["INT", {}],
                     "overlap": ["INT", {}],
+                    "temporal_size": ["INT", {}],
+                    "temporal_overlap": ["INT", {}],
                 }
             )
         existing = result.get(node_type)

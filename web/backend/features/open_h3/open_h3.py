@@ -363,6 +363,8 @@ def build_open_h3_prompt(
         overrides[_node_id(_single_node(workflow, "VAEDecodeTiled"))] = {
             "tile_size": 512,
             "overlap": 64,
+            "temporal_size": 64,
+            "temporal_overlap": 8,
         }
         overrides[_node_id(_single_node(workflow, "CreateVideo"))] = {
             "fps": 24,
@@ -376,6 +378,8 @@ def build_open_h3_prompt(
         overrides[_node_id(_single_node(workflow, "VAEDecodeTiled"))] = {
             "tile_size": 512,
             "overlap": 64,
+            "temporal_size": 64,
+            "temporal_overlap": 8,
         }
         overrides[_node_id(_single_node(workflow, "CreateVideo"))] = {
             "fps": 24,
@@ -565,7 +569,12 @@ def _dynamic_schema_issues(route: str, object_info: Mapping[str, object]) -> lis
     }
     if route != "nvidia_regenerate_2k":
         required_fields["MinimaxH3LatentUpscaler3D"] = set(UPSCALER_WIDGETS)
-        required_fields["VAEDecodeTiled"] = {"tile_size", "overlap"}
+        required_fields["VAEDecodeTiled"] = {
+            "tile_size",
+            "overlap",
+            "temporal_size",
+            "temporal_overlap",
+        }
     issues: list[str] = []
     for node_type, expected in required_fields.items():
         info = _string_mapping(object_info.get(node_type))

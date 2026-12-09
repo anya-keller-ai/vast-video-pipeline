@@ -43,8 +43,9 @@ H3_DEFAULT_RESOLUTION = "standard"
 H3_RESOLUTIONS = ("standard", "draft")
 H3_MAX_REFERENCE_AUDIOS = 3  # limit of MiniMaxH3ReferenceToVideo ref_audios
 H3_MAX_REFERENCE_SECONDS = 15.0
-# Manifest asset of the H3 transformer used by Pika Ref2VA.
+# Manifest assets used by the H3 Ref2V graph.
 H3_DIFFUSION_ASSET = "h3_diffusion_ref2va_pruned_int8"
+H3_VIDEO_VAE_ASSET = "h3_video_vae"
 
 
 def h3_frame_count_for_duration(duration_seconds: float) -> int:
@@ -218,6 +219,7 @@ def build_h3_ref2v_prompt(
     resolution: str = H3_DEFAULT_RESOLUTION,
     guides: Sequence[GuideFrame] = (),
     diffusion_asset: str = H3_DIFFUSION_ASSET,
+    video_vae_asset: str = H3_VIDEO_VAE_ASSET,
 ) -> ComfyPrompt:
     if not prompt.strip():
         raise ValueError("Для генерации нужен непустой промт.")
@@ -265,7 +267,7 @@ def build_h3_ref2v_prompt(
         "3": node(
             "VAELoaderMultiGPU",
             {
-                "vae_name": model_filename("h3_video_vae"),
+                "vae_name": model_filename(video_vae_asset),
                 "device": "cuda:0",
             },
         ),

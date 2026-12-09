@@ -66,7 +66,7 @@ class TelaPikaArgsTests(unittest.TestCase):
         )
         self.assertEqual(
             flag_values(args, "--lora"),
-            ["/models/loras/pika_h3_flex_ref2va_comfy_bf16.safetensors:1.0:fold"],
+            ["/models/loras/pika_h3_flex_ref2va_comfy_bf16.safetensors:1.0:branch"],
         )
         self.assertEqual(flag_values(args, "--sampler"), ["lcm"])
         self.assertEqual(

@@ -30,6 +30,19 @@
             "loader": "comfyui-vae"
         },
         {
+            "id": "h3_video_vae_comfy_org_fp16",
+            "repository": "Comfy-Org/MiniMax-H3",
+            "revision": "4b53a35191437de05370da548e59aeabe2a5a09a",
+            "source": "vae/minimax_h3_video_vae_fp16.safetensors",
+            "target": "vae/minimax_h3_video_vae_comfy_org_fp16.safetensors",
+            "bytes": 5207808496,
+            "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
+            "required": false,
+            "license_review": "Проверить условия model card перед коммерческим использованием.",
+            "format": "safetensors",
+            "loader": "comfyui-vae"
+        },
+        {
             "id": "h3_video_vae_int8",
             "repository": "Comfy-Org/MiniMax-H3",
             "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
@@ -401,7 +414,7 @@
             "title": "Pika H3 Flex · Ref2VA",
             "assets": [
                 "h3_audio_vae",
-                "h3_video_vae",
+                "h3_video_vae_comfy_org_fp16",
                 "h3_diffusion_ref2va_pruned_int8",
                 "h3_text_encoder_int8",
                 "pika_h3_flex_ref2va_lora",
