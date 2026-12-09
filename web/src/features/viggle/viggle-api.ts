@@ -19,12 +19,10 @@ export interface ViggleOptions {
 
 /** Uploads the source clip and references, then starts one Viggle Remake job. */
 export function runViggleJob(options: ViggleOptions, onUpdate: JobProgressListener, signal: AbortSignal): Promise<RealJobProgress> {
-    return runJob(async (upload): Promise<JobRequestBody> => {
-        const videoId = await upload(options.source)
-        const refIds: string[] = []
-        for (const reference of options.references) {
-            refIds.push(await upload(reference))
-        }
+    const inputs = [options.source, ...options.references]
+    return runJob(inputs, (inputId): JobRequestBody => {
+        const videoId = inputId(options.source)
+        const refIds = options.references.map((reference) => inputId(reference))
         return {
             mode: 'viggle',
             viggleMode: options.mode,

@@ -52,7 +52,7 @@ test('H3 Regenerate shows route-specific model bundles and stays inert in mock m
     page.on('request', (request) => {
         const path = new URL(request.url()).pathname
         if (path === '/api/open-h3/readiness' || path === '/api/jobs'
-            || path.startsWith('/api/uploads/')) {
+            || path.startsWith('/api/uploads/') || path === '/api/upload-bundles') {
             h3ControlRequests.push(`${request.method()} ${path}`)
         }
         if (path.startsWith('/api/model-bundles/')) {

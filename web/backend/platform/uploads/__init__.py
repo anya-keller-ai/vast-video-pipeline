@@ -4,6 +4,9 @@ from .uploads import (
     UPLOAD_CHUNK_BYTES as UPLOAD_CHUNK_BYTES,
 )
 from .uploads import (
+    BundleTooLargeError as BundleTooLargeError,
+)
+from .uploads import (
     InsufficientStorageError as InsufficientStorageError,
 )
 from .uploads import (
@@ -14,6 +17,7 @@ from .uploads import (
 )
 
 __all__ = [
+    "BundleTooLargeError",
     "InsufficientStorageError",
     "UPLOAD_CHUNK_BYTES",
     "UploadedFile",

@@ -10,9 +10,9 @@ export interface FaceRefineOptions {
 
 /** Uploads the clip and the character frame, then starts one FaceRefine job (Pika settings). */
 export function runFaceRefineJob(options: FaceRefineOptions, onUpdate: JobProgressListener, signal: AbortSignal): Promise<RealJobProgress> {
-    return runJob(async (upload): Promise<JobRequestBody> => {
-        const videoId = await upload(options.source)
-        const characterId = await upload(options.character)
+    return runJob([options.source, options.character], (inputId): JobRequestBody => {
+        const videoId = inputId(options.source)
+        const characterId = inputId(options.character)
         return {
             mode: 'facerefine',
             videoId,

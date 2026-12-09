@@ -18,6 +18,7 @@ from ...platform.comfy import (
 from ...platform.config import Settings
 from ...platform.uploads import (
     UPLOAD_CHUNK_BYTES,
+    BundleTooLargeError,
     InsufficientStorageError,
     UploadStore,
 )
@@ -62,6 +63,8 @@ async def api_errors(request: web.Request, handler: Handler) -> web.StreamRespon
         return web.json_response({"error": str(error)}, status=409)
     except InsufficientStorageError as error:
         return web.json_response({"error": str(error)}, status=507)
+    except BundleTooLargeError as error:
+        return web.json_response({"error": str(error)}, status=413)
     except (JobRequestError, ValueError, json.JSONDecodeError) as error:
         return web.json_response({"error": str(error)}, status=400)
     except KeyError as error:
@@ -94,6 +97,7 @@ def create_app(settings: Settings) -> web.Application:
     )
     _ = app.router.add_delete("/api/model-bundles/{bundle_id}", delete_model_bundle)
     _ = app.router.add_put("/api/uploads/{upload_id}", upload_file)
+    _ = app.router.add_put("/api/upload-bundles", upload_bundle)
     _ = app.router.add_delete("/api/uploads/{upload_id}", delete_upload)
     _ = app.router.add_post("/api/jobs", start_job)
     _ = app.router.add_get("/api/jobs/{job_id}", get_job)
@@ -209,6 +213,17 @@ def _queue_has_work(queue: dict[str, object]) -> bool:
         if not isinstance(value, list) or value:
             return True
     return False
+
+
+async def upload_bundle(request: web.Request) -> web.Response:
+    require_real(request)
+    uploaded = await request.app[UPLOADS_KEY].store_bundle(
+        request.content_length,
+        request.content.iter_chunked(UPLOAD_CHUNK_BYTES),
+    )
+    return web.json_response(
+        {"files": [{"id": item.id, "filename": item.filename} for item in uploaded]}
+    )
 
 
 async def upload_file(request: web.Request) -> web.Response:

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
+import stat
 import tempfile
 import unittest
 import uuid
+import zipfile
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import cast
@@ -12,7 +15,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from ..config import Settings
 from ..media import normalize_reference_video, parse_video_metadata
-from .uploads import InsufficientStorageError, UploadStore
+from .uploads import BundleTooLargeError, InsufficientStorageError, UploadStore
 
 MEDIA_MODULE = "web.backend.platform.media.media"
 
@@ -178,6 +181,107 @@ class UploadStoreTests(unittest.IsolatedAsyncioTestCase):
                 _ = await store.store(
                     str(uuid.uuid4()), "video.mp4", 4, _chunks(b"data")
                 )
+
+
+class BundleStoreTests(unittest.IsolatedAsyncioTestCase):
+    async def test_extracts_flat_zip_into_store(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            settings = _bundle_settings(root, {})
+            store = UploadStore(settings)
+            archive = _zip_bytes({"char-1_2.PNG": b"png!", "clip.mp4": b"mp4!"})
+
+            uploaded = await store.store_bundle(len(archive), _chunks(archive))
+
+            self.assertEqual(
+                [item.filename for item in uploaded], ["char-1_2.PNG", "clip.mp4"]
+            )
+            self.assertEqual([item.kind for item in uploaded], ["image", "video"])
+            self.assertEqual(uploaded[0].path.read_bytes(), b"png!")
+            self.assertEqual(store.get(uploaded[1].id), uploaded[1])
+            self.assertEqual(
+                sorted(path.name for path in settings.input_root.iterdir()),
+                sorted(item.path.name for item in uploaded),
+            )
+
+    async def test_rejects_unsafe_members_and_leaves_no_files(self) -> None:
+        cases: dict[str, list[tuple[str, bytes]]] = {
+            "traversal": [("../evil.png", b"x")],
+            "backslash": [("dir\\evil.png", b"x")],
+            "subfolder": [("sub/evil.png", b"x")],
+            "unsupported": [("ok.png", b"x"), ("run.exe", b"x")],
+            "duplicate": [("a.png", b"x"), ("a.png", b"y")],
+            "empty": [("a.png", b"")],
+            "directory": [("dir/", b"")],
+            "symlink": [("link.png", b"target")],
+        }
+        for label, members in cases.items():
+            with (
+                self.subTest(label),
+                tempfile.TemporaryDirectory() as temporary_directory,
+            ):
+                root = Path(temporary_directory)
+                settings = _bundle_settings(root, {})
+                store = UploadStore(settings)
+                archive = _zip_bytes(members, symlink=label == "symlink")
+
+                with self.assertRaises(ValueError):
+                    _ = await store.store_bundle(len(archive), _chunks(archive))
+
+                leftovers = (
+                    list(settings.input_root.iterdir())
+                    if settings.input_root.exists()
+                    else []
+                )
+                self.assertEqual(leftovers, [])
+
+    async def test_rejects_archive_above_configured_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            settings = _bundle_settings(root, {"UPLOAD_BUNDLE_MAX_BYTES": "64"})
+            store = UploadStore(settings)
+            archive = _zip_bytes({"big.png": b"x" * 4096})
+
+            with self.assertRaises(BundleTooLargeError):
+                _ = await store.store_bundle(len(archive), _chunks(archive))
+
+    async def test_default_bundle_limit_is_500_mebibytes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            settings = _bundle_settings(Path(temporary_directory), {})
+
+        self.assertEqual(settings.upload_bundle_max_bytes, 500 * 1024**2)
+
+
+def _bundle_settings(root: Path, extra: dict[str, str]) -> Settings:
+    (root / "config").mkdir(exist_ok=True)
+    _ = (root / "config" / "models.lock.json").write_text(
+        json.dumps({"model_root": str(root / "models"), "models": []}),
+        encoding="utf-8",
+    )
+    environ = {
+        "COMFYUI_INPUT_ROOT": str(root / "data" / "input"),
+        "MIN_FREE_BYTES": "1",
+        **extra,
+    }
+    return Settings.from_environment(root, environ=environ)
+
+
+def _zip_bytes(
+    members: dict[str, bytes] | list[tuple[str, bytes]],
+    *,
+    symlink: bool = False,
+) -> bytes:
+    entries = list(members.items()) if isinstance(members, dict) else members
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in entries:
+            if symlink:
+                info = zipfile.ZipInfo(name)
+                info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                archive.writestr(info, data)
+            else:
+                archive.writestr(name, data)
+    return buffer.getvalue()
 
 
 async def _chunks(data: bytes) -> AsyncIterator[bytes]:

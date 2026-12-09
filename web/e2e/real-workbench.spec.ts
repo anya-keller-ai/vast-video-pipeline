@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import modelManifest from '../../config/models.lock.json' with { type: 'json' }
@@ -59,8 +60,12 @@ async function mockRealApi(page: Page): Promise<unknown[]> {
             await route.fulfill({ json: { realConnection: true } })
         } else if (path === '/api/model-bundles') {
             await route.fulfill({ json: bundleSnapshot })
-        } else if (path.startsWith('/api/uploads/')) {
-            await route.fulfill({ status: 201, json: { id: path.split('/').at(-1) } })
+        } else if (path === '/api/upload-bundles') {
+            const count = zipEntryCount(route.request().postDataBuffer() ?? Buffer.alloc(0))
+            await route.fulfill({
+                status: 201,
+                json: { files: Array.from({ length: count }, (_, index) => ({ id: randomUUID(), filename: `${index}` })) },
+            })
         } else if (path === '/api/jobs') {
             requests.push(route.request().postDataJSON() as unknown)
             jobCount += 1
@@ -408,4 +413,7 @@ test('real mode sends interpolation model and multiplier', async ({ page }) => {
     expect(requests.at(-1)).toEqual({ mode: 'interpolate', videoId: expect.any(String), model: 'film', multiplier: 3 })
 })
 
-
+function zipEntryCount(archive: Buffer): number {
+    const endOfCentralDirectory = archive.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+    return archive.readUInt16LE(endOfCentralDirectory + 10)
+}

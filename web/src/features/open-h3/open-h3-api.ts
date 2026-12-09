@@ -51,10 +51,10 @@ export async function runOpenH3Job(
     if (!readiness.ready) {
         throw new Error(readiness.message)
     }
-    return runJob(async (upload) => ({
+    return runJob([options.sourceVideo], (inputId) => ({
         mode: 'open_h3',
         route: options.route,
-        sourceVideoId: await upload(options.sourceVideo),
+        sourceVideoId: inputId(options.sourceVideo),
         prompt: options.prompt,
         licenseAcknowledged: options.licenseAcknowledged,
     }), onUpdate, signal)

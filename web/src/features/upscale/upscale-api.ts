@@ -16,5 +16,5 @@ export function runUpscaleJob(
     onUpdate: JobProgressListener,
     signal: AbortSignal,
 ): Promise<RealJobProgress> {
-    return runJob(async (upload): Promise<JobRequestBody> => ({ ...request, videoId: await upload(video) }), onUpdate, signal)
+    return runJob([video], (inputId): JobRequestBody => ({ ...request, videoId: inputId(video) }), onUpdate, signal)
 }

@@ -14,6 +14,7 @@ MODEL_MANIFEST_PATH = PROJECT_ROOT / "config" / "models.lock.json"
 PRESETS_PATH = PROJECT_ROOT / "config" / "presets.json"
 WORKFLOWS_ROOT = PROJECT_ROOT / "workflows"
 DEFAULT_MIN_FREE_BYTES = 20 * 1024**3
+DEFAULT_UPLOAD_BUNDLE_MAX_BYTES = 500 * 1024**2
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +37,7 @@ class Settings:
     readiness_poll_seconds: float
     tela_bin: Path
     tela_models_root: Path
+    upload_bundle_max_bytes: int = DEFAULT_UPLOAD_BUNDLE_MAX_BYTES
 
     @classmethod
     def from_environment(
@@ -91,6 +93,9 @@ class Settings:
             readiness_poll_seconds=poll_seconds,
             tela_bin=Path(values.get("TELA_BIN", "/opt/tela/bin/tela")).expanduser(),
             # Tela's own writable root; model lookup falls back to model_root.
+            upload_bundle_max_bytes=_positive_int(
+                values.get("UPLOAD_BUNDLE_MAX_BYTES"), DEFAULT_UPLOAD_BUNDLE_MAX_BYTES
+            ),
             tela_models_root=Path(
                 values.get("TELA_MODELS", str(data_root / "tela" / "models"))
             ).expanduser(),

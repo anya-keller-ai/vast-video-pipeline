@@ -40,21 +40,19 @@ export function runPikaJob(options: PikaJobOptions, onUpdate: JobProgressListene
     if (!options.draftToFull && options.draftVideo !== null) {
         return Promise.reject(new Error('Исходный draft доступен только при включённом refinement.'))
     }
-    return runJob(async (upload) => {
-        const referenceImageIds: string[] = []
-        for (const image of options.images) {
-            referenceImageIds.push(await upload(image))
-        }
-        const referenceAudioIds: string[] = []
-        for (const audio of options.audios) {
-            referenceAudioIds.push(await upload(audio))
-        }
-        const referenceVideoId = options.video === null ? null : await upload(options.video)
-        const draftVideoId = options.draftVideo === null ? null : await upload(options.draftVideo)
-        const guides: { imageId: string; frame: number }[] = []
-        for (const guide of options.guides) {
-            guides.push({ imageId: await upload(guide.file), frame: guide.frame })
-        }
+    const inputs = [
+        ...options.images,
+        ...options.audios,
+        ...(options.video === null ? [] : [options.video]),
+        ...(options.draftVideo === null ? [] : [options.draftVideo]),
+        ...options.guides.map((guide) => guide.file),
+    ]
+    return runJob(inputs, (inputId) => {
+        const referenceImageIds = options.images.map((image) => inputId(image))
+        const referenceAudioIds = options.audios.map((audio) => inputId(audio))
+        const referenceVideoId = options.video === null ? null : inputId(options.video)
+        const draftVideoId = options.draftVideo === null ? null : inputId(options.draftVideo)
+        const guides = options.guides.map((guide) => ({ imageId: inputId(guide.file), frame: guide.frame }))
         return {
             mode: 'pika',
             prompt: options.prompt,

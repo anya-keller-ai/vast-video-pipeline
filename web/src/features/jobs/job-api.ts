@@ -1,5 +1,6 @@
 import { isRecord, postJson, requestJson, uploadFile, waitFor } from '../../platform/http'
 import type { JsonValue } from '../../platform/http'
+import { buildZipBundle } from './zip-bundle'
 
 const POLL_INTERVAL_MS = 1_000
 
@@ -38,20 +39,26 @@ export function localJobProgress(status: RealJobProgress['status'], currentMessa
 }
 
 /**
- * Uploads the job inputs, submits the job and follows it to the end.
+ * Sends every input in one ZIP archive, submits the job and follows it to the end.
  * Inputs uploaded before a failed submission are deleted from the backend.
  */
 export async function runJob(
-    buildBody: (upload: UploadToBackend) => Promise<JobRequestBody>,
+    inputs: readonly File[],
+    buildBody: (inputId: (file: File) => string) => JobRequestBody,
     onUpdate: JobProgressListener,
     signal: AbortSignal,
 ): Promise<RealJobProgress> {
     const uploadedIds: string[] = []
     let submitted = false
     try {
-        const body = await buildBody(async (file) => {
-            const id = await uploadJobInput(file, onUpdate, signal)
-            uploadedIds.push(id)
+        const ids = inputs.length === 0 ? [] : await uploadInputBundle(inputs, onUpdate, signal)
+        uploadedIds.push(...ids)
+        const idByFile = new Map(inputs.map((file, index) => [file, ids[index] ?? '']))
+        const body = buildBody((file) => {
+            const id = idByFile.get(file)
+            if (id === undefined || id === '') {
+                throw new Error(`Файл ${file.name} не передан на Vast.`)
+            }
             return id
         })
         const initialJob = parseJob(await postJson('/api/jobs', body, signal))
@@ -127,23 +134,34 @@ async function monitorJob(initialJob: RealJobProgress, onUpdate: JobProgressList
     return job
 }
 
-async function uploadJobInput(file: File, onUpdate: JobProgressListener, signal: AbortSignal): Promise<string> {
-    const report = (percent: number | null) => onUpdate({
-        ...localJobProgress('uploading', `Передаю на Vast: ${file.name}`),
-        progressPercent: percent,
-        progressLabel: 'Передача текущего файла',
-    })
+/** Sends every input in one ZIP archive; the backend extracts them and returns ids in input order. */
+async function uploadInputBundle(
+    files: readonly File[],
+    onUpdate: JobProgressListener,
+    signal: AbortSignal,
+): Promise<string[]> {
+    const entries = files.map((file, index) => new File([file], `${index}-${file.name}`, { type: file.type }))
+    const archive = new File([await buildZipBundle(entries)], 'inputs.zip', { type: 'application/zip' })
     const data = await uploadFile({
-        url: `/api/uploads/${crypto.randomUUID()}`,
-        file,
-        headers: { 'X-Filename': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
+        url: '/api/upload-bundles',
+        file: archive,
+        headers: { 'Content-Type': 'application/zip' },
         signal,
-        onProgress: report,
+        onProgress: (percent) => onUpdate({
+            ...localJobProgress('uploading', `Передаю на Vast: ${files.length} файл(ов) одним архивом`),
+            progressPercent: percent,
+            progressLabel: 'Передача архива',
+        }),
     })
-    if (!isRecord(data) || typeof data.id !== 'string') {
-        throw new Error('Некорректный ответ загрузки файла.')
+    if (!isRecord(data) || !Array.isArray(data.files) || data.files.length !== files.length) {
+        throw new Error('Некорректный ответ загрузки архива.')
     }
-    return data.id
+    return data.files.map((item) => {
+        if (!isRecord(item) || typeof item.id !== 'string') {
+            throw new Error('Некорректный ответ загрузки архива.')
+        }
+        return item.id
+    })
 }
 
 function isPercent(value: unknown): value is number {
