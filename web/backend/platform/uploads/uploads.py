@@ -26,6 +26,11 @@ class UploadedFile:
     path: Path
     kind: str
 
+    @property
+    def comfyui_filename(self) -> str:
+        """Return the physical basename ComfyUI expects in its input directory."""
+        return self.path.name
+
 
 class UploadStore:
     def __init__(self, settings: Settings) -> None:

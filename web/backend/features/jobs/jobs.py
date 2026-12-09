@@ -275,7 +275,7 @@ class JobManager:
             ]
             uploaded.extend(guide_files)
             guide_frames = [
-                GuideFrame(file.filename, guide.frame)
+                GuideFrame(file.comfyui_filename, guide.frame)
                 for file, guide in zip(guide_files, guides, strict=True)
             ]
             draft_filename = None
@@ -295,7 +295,7 @@ class JobManager:
                 except ValueError as error:
                     raise JobRequestError(str(error)) from error
                 workflow_duration = frame_count / H3_GENERATION_CONFIG.fps
-                draft_filename = draft_file.filename
+                draft_filename = draft_file.comfyui_filename
             reference_video = None
             if reference_video_id is not None:
                 source_video = self._get_uploaded_file(reference_video_id, "video")
@@ -340,12 +340,12 @@ class JobManager:
                 workflow = build_pika_ref2va_prompt(
                     prompt,
                     job_id,
-                    [image.filename for image in images],
+                    [image.comfyui_filename for image in images],
                     reference_video,
                     workflow_duration,
                     seed,
                     ref_image_size,
-                    reference_audios=[audio.filename for audio in audios],
+                    reference_audios=[audio.comfyui_filename for audio in audios],
                     resolution=resolution,
                     guides=guide_frames,
                     draft_to_full=draft_to_full,
@@ -455,7 +455,7 @@ class JobManager:
                 workflow = build_open_h3_prompt(
                     route,
                     object_info,
-                    source.filename,
+                    source.comfyui_filename,
                     prompt,
                     job_id,
                     secrets.randbits(64),
@@ -494,7 +494,7 @@ class JobManager:
             try:
                 workflow = build_interpolation_prompt(
                     job_id,
-                    video.filename,
+                    video.comfyui_filename,
                     model_key,
                     multiplier,
                     metadata.width,
@@ -549,7 +549,7 @@ class JobManager:
         try:
             request = FaceRefineRequest(
                 video_path=str(video.path),
-                character_filename=character.filename,
+                character_filename=character.comfyui_filename,
                 prompt=prompt,
                 seed=seed,
                 output_prefix=f"video/FaceRefined/{job_id}",
@@ -643,8 +643,8 @@ class JobManager:
             )
             workflow = build_viggle_comfy_prompt(
                 request,
-                source.filename,
-                [item.filename for item in references],
+                source.comfyui_filename,
+                [item.comfyui_filename for item in references],
                 f"viggle_remake/{mode}/{job_id}",
                 models,
             )
@@ -674,7 +674,7 @@ class JobManager:
         try:
             try:
                 workflow = build_relayvsr_prompt(
-                    job_id, video.filename, scale, secrets.randbits(32)
+                    job_id, video.comfyui_filename, scale, secrets.randbits(32)
                 )
             except ValueError as error:
                 raise JobRequestError(str(error)) from error

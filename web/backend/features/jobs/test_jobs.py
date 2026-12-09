@@ -152,7 +152,7 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
 
     async def run_closed_socket(
         self, history: dict[str, object]
-    ) -> tuple[dict[str, object], Mock]:
+    ) -> tuple[dict[str, object], Mock, Mock]:
         with (
             patch(f"{CONFIG_MODULE}._load_environment", return_value={}),
             patch(
@@ -164,7 +164,10 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
         uploads = Mock(spec=UploadStore)
         uploads.get = Mock(
             return_value=UploadedFile(
-                "image", "image.png", Path("/virtual/image.png"), "image"
+                "image",
+                "portrait.png",
+                Path("/virtual/workbench-image.png"),
+                "image",
             )
         )
         discard = Mock()
@@ -190,9 +193,10 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
             cast(UploadStore, uploads),
             cast(ComfyUIClient, comfy),
         )
+        build_prompt = Mock(return_value=workflow)
         with patch(
             f"{JOBS_MODULE}.build_pika_ref2va_prompt",
-            return_value=workflow,
+            build_prompt,
         ):
             job = await manager.start_pika_generation("scene", ["image"], None, 5.0, 1)
         job_id = cast(str, job["id"])
@@ -201,14 +205,15 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
             if manager.get(job_id)["status"] == "error":
                 break
         await manager.close()
-        return manager.get(job_id), discard
+        return manager.get(job_id), discard, build_prompt
 
     async def test_closed_socket_reports_error_without_deleting_running_inputs(
         self,
     ) -> None:
-        job, discard = await self.run_closed_socket({})
+        job, discard, build_prompt = await self.run_closed_socket({})
         self.assertEqual(job["status"], "error")
         self.assertIn("потеряно", str(job["error"]))
+        self.assertEqual(build_prompt.call_args.args[2], ["workbench-image.png"])
         discard.assert_not_called()
 
     async def test_history_execution_error_cleans_only_finished_job_inputs(
@@ -224,7 +229,7 @@ class JobConnectionTests(unittest.IsolatedAsyncioTestCase):
                 }
             }
         }
-        job, discard = await self.run_closed_socket(history)
+        job, discard, _ = await self.run_closed_socket(history)
         self.assertEqual(job["error"], "GPU out of memory")
         discard.assert_called_once_with({"image"})
 

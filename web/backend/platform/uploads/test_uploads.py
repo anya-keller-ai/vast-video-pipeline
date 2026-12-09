@@ -113,6 +113,8 @@ class UploadStoreTests(unittest.IsolatedAsyncioTestCase):
 
             self.assertEqual(uploaded.kind, "image")
             self.assertTrue(uploaded.filename.endswith(".png"))
+            self.assertEqual(uploaded.comfyui_filename, uploaded.path.name)
+            self.assertTrue(uploaded.comfyui_filename.startswith("workbench-"))
             self.assertEqual(uploaded.path.read_bytes(), b"png!")
             self.assertEqual(store.get(upload_id), uploaded)
             with self.assertRaisesRegex(ValueError, "уже существует"):
@@ -195,6 +197,12 @@ class BundleStoreTests(unittest.IsolatedAsyncioTestCase):
 
             self.assertEqual(
                 [item.filename for item in uploaded], ["char-1_2.PNG", "clip.mp4"]
+            )
+            self.assertTrue(
+                all(item.comfyui_filename.startswith("workbench-") for item in uploaded)
+            )
+            self.assertTrue(
+                all(item.comfyui_filename == item.path.name for item in uploaded)
             )
             self.assertEqual([item.kind for item in uploaded], ["image", "video"])
             self.assertEqual(uploaded[0].path.read_bytes(), b"png!")
