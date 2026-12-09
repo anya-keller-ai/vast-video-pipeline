@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 import re
 import shutil
@@ -21,6 +22,9 @@ from ...platform.model_registry import (
 BundlePhase = Literal["waiting", "downloading", "verifying", "ready", "error"]
 AssetPhase = Literal["waiting", "downloading", "verifying", "ready", "invalid"]
 ActivePhase = Literal["downloading", "verifying"]
+
+
+logger = logging.getLogger(__name__)
 
 
 class AssetSnapshot(TypedDict):
@@ -540,8 +544,15 @@ class ModelBundleManager:
             if (stat.st_size, stat.st_mtime_ns, stat.st_ino) != signature:
                 return
             self._verified_signatures[asset.id] = (signature, check.ready)
+        except asyncio.CancelledError:
+            logger.info("Verification of %s was cancelled", asset.id)
+            raise
         except OSError:
+            logger.warning("Verification of %s failed", asset.id, exc_info=True)
             _ = self._verified_signatures.pop(asset.id, None)
+        except Exception:
+            logger.exception("Verification of %s crashed", asset.id)
+            raise
 
     async def _download(self, bundle: ModelBundleSpec) -> None:
         try:
