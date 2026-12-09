@@ -256,7 +256,7 @@
         {
           "name": "samples",
           "type": "LATENT",
-          "link": 8
+          "link": 12
         },
         {
           "name": "vae",
@@ -436,6 +436,39 @@
         "h264",
         "auto"
       ]
+    },
+    {
+      "id": 9,
+      "type": "WorkbenchH3FreeBeforeDecode",
+      "pos": [
+        1420,
+        100
+      ],
+      "size": [
+        220,
+        46
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            12
+          ],
+          "slot_index": 0
+        }
+      ]
     }
   ],
   "links": [
@@ -499,7 +532,7 @@
       8,
       5,
       0,
-      6,
+      9,
       0,
       "LATENT"
     ],
@@ -518,6 +551,14 @@
       8,
       0,
       "VIDEO"
+    ],
+    [
+      12,
+      9,
+      0,
+      6,
+      0,
+      "LATENT"
     ]
   ]
 }

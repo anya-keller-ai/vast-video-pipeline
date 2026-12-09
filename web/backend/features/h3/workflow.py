@@ -325,10 +325,14 @@ def build_h3_ref2v_prompt(
                 "latent_image": ["7", 1],
             },
         ),
+        "12f": node(
+            "WorkbenchH3FreeBeforeDecode",
+            {"samples": ["12", 0]},
+        ),
         "13": node(
             "VAEDecode",
             {
-                "samples": ["12", 0],
+                "samples": ["12f", 0],
                 "vae": ["3", 0],
             },
         ),
