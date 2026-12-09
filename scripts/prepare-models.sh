@@ -159,7 +159,8 @@ process_model() {
 	local actual_sha256
 	actual_sha256=$(sha256sum "$staging_path" | awk '{ print $1 }')
 	if [[ "$actual_sha256" != "$expected_sha256" ]]; then
-		echo "ERROR: checksum mismatch for $model_id; partial/staged file is preserved" >&2
+		echo "ERROR: checksum mismatch for $model_id; staged file removed, run the download again" >&2
+		rm -f "$staging_path"
 		return 1
 	fi
 	if [[ -e "$destination" || -L "$destination" ]]; then
