@@ -130,7 +130,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         bundle_data = cast(dict[str, object], payload)
         self.assertEqual(bundle_data["activeDownloadBundleId"], None)
         bundles = cast(list[object], bundle_data["bundles"])
-        self.assertEqual(len(bundles), 14)
+        self.assertEqual(len(bundles), 12)
 
     async def test_model_download_requires_explicit_endpoint_action(self) -> None:
         manager = self.client.app[MODEL_BUNDLES_KEY]
@@ -307,6 +307,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             {"resolution": "4k"},
             {"resolution": 1080},
             {"modelVariant": "tiny"},
+            {"modelVariant": "full"},
             {"modelVariant": 1},
             {"realismStrength": 0.5},
             {"realismStrength": True},

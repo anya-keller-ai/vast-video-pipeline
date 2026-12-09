@@ -54,7 +54,7 @@ hf auth login
 
 
 
-Объём диска и свободное место показываются для выбранного bundle, а полный lock находится в `config/models.lock.json`. Нужен дополнительный запас под кэш, входы и результаты. Текущий manifest помечает Pika `execution_enabled: true`; доступность кнопки не подтверждает качество и не заменяет GPU smoke-test.
+Объём диска и свободное место показываются для выбранного bundle, а полный lock находится в `config/models.lock.json`. Нужен дополнительный запас под кэш, входы и результаты. Все текущие H3 bundles используют только pruned checkpoints; базовый ComfyUI video VAE — закреплённый H3-VAE-MT. Веса остаются runtime-загрузками и в Docker image не входят. Manifest помечает Pika `execution_enabled: true`; доступность кнопки не подтверждает качество и не заменяет GPU smoke-test.
 
 
 

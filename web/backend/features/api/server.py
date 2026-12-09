@@ -347,7 +347,7 @@ async def start_job(request: web.Request) -> web.Response:
             not isinstance(model_variant, str)
             or model_variant not in PIKA_MODEL_VARIANTS
         ):
-            raise ValueError("modelVariant must be full or pruned.")
+            raise ValueError("modelVariant must be pruned.")
         realism_strength = payload.get("realismStrength")
         if realism_strength is not None and (
             isinstance(realism_strength, bool)

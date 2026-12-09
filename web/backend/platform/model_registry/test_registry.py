@@ -206,9 +206,7 @@ class ModelManifestTests(unittest.TestCase):
                 "h3_base",
                 "relayvsr_x2",
                 "relayvsr_x4",
-                "pika_h3_flex_ref2va",
                 "pika_h3_flex_ref2va_pruned",
-                "pika_h3_flex_ref2va_tela",
                 "pika_h3_flex_ref2va_pruned_tela",
                 "viggle_remake_swap",
                 "viggle_remake_edit",
@@ -226,7 +224,7 @@ class ModelManifestTests(unittest.TestCase):
             )
         )
         self.assertTrue(bundles_by_id["h3_base"].execution_enabled)
-        pika = bundles_by_id["pika_h3_flex_ref2va"]
+        pika = bundles_by_id["pika_h3_flex_ref2va_pruned"]
         self.assertTrue(pika.execution_enabled)
         self.assertEqual(
             set(pika.asset_ids) - set(bundles_by_id["h3_base"].asset_ids),
@@ -254,22 +252,53 @@ class ModelManifestTests(unittest.TestCase):
             self.assertNotIn("VSRDecode", relay_nodes)
             self.assertNotIn("SaveVideo", relay_nodes)
 
-    def test_locks_official_unpruned_ref2v_int8_checkpoint(self) -> None:
+    def test_locks_pruned_ref2va_int8_checkpoint_and_has_no_unpruned_asset(
+        self,
+    ) -> None:
         manifest_path = PROJECT_ROOT / "config" / "models.lock.json"
         models = load_model_specs(manifest_path)
+        model_ids = {model.id for model in models}
         diffusion = next(
-            model for model in models if model.id == "h3_diffusion_ref2v_int8"
+            model for model in models if model.id == "h3_diffusion_ref2va_pruned_int8"
         )
+        registry = load_model_registry(manifest_path)
 
+        self.assertNotIn("h3_diffusion_ref2v_int8", model_ids)
+        self.assertFalse(
+            any(
+                "h3_diffusion_ref2v_int8" in bundle.asset_ids
+                for bundle in registry.bundles
+            )
+        )
         self.assertEqual(
             diffusion.source,
-            "diffusion_models/minimax_h3_ref2va_int8_convrot.safetensors",
+            "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
         )
         self.assertEqual(diffusion.target, diffusion.source)
-        self.assertEqual(diffusion.bytes, 34_038_894_550)
+        self.assertEqual(diffusion.bytes, 20_970_379_616)
         self.assertEqual(
             diffusion.sha256,
-            "9eef934046a0671bc8a5daf87100705e1478419c574cfde70c50fbe6885f76a9",
+            "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
+        )
+
+    def test_locks_h3_mt_video_vae(self) -> None:
+        manifest_path = PROJECT_ROOT / "config" / "models.lock.json"
+        video_vae = next(
+            model
+            for model in load_model_specs(manifest_path)
+            if model.id == "h3_video_vae"
+        )
+
+        self.assertEqual(video_vae.repository, "lovartai/H3-VAE-MT")
+        self.assertEqual(video_vae.revision, "16183521bfa3ced20b24c0e3ded1e0e458dd9f26")
+        self.assertEqual(
+            video_vae.source, "comfy/minimax_h3_video_vae_mt_fp16.safetensors"
+        )
+        self.assertEqual(video_vae.target, "vae/minimax_h3_video_vae_fp16.safetensors")
+        self.assertEqual(video_vae.bytes, 5_207_808_528)
+        self.assertEqual(
+            video_vae.sha256,
+            "025977a74aef117795f030388b0cafd07e7dd1356d39310d6f17c803c17184ce",
         )
 
     def test_rejects_duplicate_model_ids(self) -> None:

@@ -3,7 +3,7 @@ import type { JobProgressListener, RealJobProgress } from '../jobs'
 import type { H3Resolution } from './h3-generation'
 
 export type RefImageSize = 'match' | 'max'
-export type PikaModelVariant = 'full' | 'pruned'
+export type PikaModelVariant = 'pruned'
 export type PikaEngine = 'comfyui' | 'tela'
 /** Strength of the people-realism LoRA; null keeps it off. */
 export type RealismStrength = 0.6 | 0.8 | 1

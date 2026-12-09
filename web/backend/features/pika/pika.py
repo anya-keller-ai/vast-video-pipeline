@@ -32,7 +32,7 @@ PIKA_DRAFT_TO_FULL_NODE_CLASSES = (
     "ImageScale",
 )
 PIKA_REFINEMENT_KNOTS = "100, 40, 0"
-PIKA_DEFAULT_MODEL_VARIANT = "full"
+PIKA_DEFAULT_MODEL_VARIANT = "pruned"
 # Optional people-realism LoRA stacked after the Pika LoRA; the trigger word must lead
 # the prompt (model card of fal/MiniMax-H3-Realism-People-LoRA).
 PIKA_REALISM_LORA_ASSET = "h3_realism_people_lora"
@@ -41,7 +41,6 @@ PIKA_REALISM_TRIGGER = "r34l1sm"
 PIKA_REALISM_NODE_ID = "17"
 # Each H3 transformer variant has its own bundle; the Pika LoRA is shared.
 PIKA_MODEL_VARIANTS: dict[str, tuple[str, str]] = {
-    "full": ("h3_diffusion_ref2v_int8", "pika_h3_flex_ref2va"),
     "pruned": ("h3_diffusion_ref2va_pruned_int8", "pika_h3_flex_ref2va_pruned"),
 }
 
@@ -49,7 +48,7 @@ PIKA_MODEL_VARIANTS: dict[str, tuple[str, str]] = {
 def _model_variant(variant: str) -> tuple[str, str]:
     selected = PIKA_MODEL_VARIANTS.get(variant)
     if selected is None:
-        raise ValueError("Модель Pika: full или pruned.")
+        raise ValueError("Модель Pika: только pruned.")
     return selected
 
 

@@ -44,7 +44,7 @@ H3_RESOLUTIONS = ("standard", "draft")
 H3_MAX_REFERENCE_AUDIOS = 3  # limit of MiniMaxH3ReferenceToVideo ref_audios
 H3_MAX_REFERENCE_SECONDS = 15.0
 # Manifest asset of the H3 transformer used by Pika Ref2VA.
-H3_DIFFUSION_ASSET = "h3_diffusion_ref2v_int8"
+H3_DIFFUSION_ASSET = "h3_diffusion_ref2va_pruned_int8"
 
 
 def h3_frame_count_for_duration(duration_seconds: float) -> int:

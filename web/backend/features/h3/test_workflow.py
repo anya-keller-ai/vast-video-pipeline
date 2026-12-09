@@ -27,7 +27,7 @@ class H3WorkflowTests(unittest.TestCase):
         self.assertEqual(prompt["1"]["class_type"], "UNETLoaderDisTorch2MultiGPU")
         self.assertEqual(
             prompt["1"]["inputs"]["unet_name"],
-            "minimax_h3_ref2va_int8_convrot.safetensors",
+            "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
         )
         self.assertEqual(
             prompt["1"]["inputs"]["expert_mode_allocations"],

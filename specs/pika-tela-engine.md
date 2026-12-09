@@ -1,5 +1,7 @@
 # Движок Tela для Pika
 
+> Историческая спецификация: выбор full/pruned из этого документа отменён. Текущая конфигурация использует только pruned checkpoint; см. `specs/pruned-only-h3-vaemt-docker.md`.
+
 ## Контекст
 
 `sfumato-ai/tela` — движок MiniMax H3 на C++/CUDA без ComfyUI (по замерам авторов на RTX 4090 в 1,4–1,6 раза быстрее

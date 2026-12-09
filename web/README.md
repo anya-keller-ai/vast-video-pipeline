@@ -103,7 +103,7 @@ Backend направляет workflow только в loopback ComfyUI. Readines
 ## Статус workflow
 
 - SeedVR2, FlashVSR+ и RealESRGAN удалены вместе с режимами `upscale`, `flashvsr`, `upscale_model` (400 `Unknown job mode.`); режима H3 Base/Turbo нет.
-- Pika H3 Flex (Ref2VA): база H3 плюс LoRA `pika_h3_flex_ref2va_comfy_bf16`, 6 шагов, до 9 изображений и motion-video. Текущий manifest содержит `execution_enabled: true`; это конфигурация запуска, не подтверждение качества. GPU smoke в рамках этой задачи не выполняется.
+- Pika H3 Flex (Ref2VA) использует только pruned H3 checkpoint; UI и API не предлагают unpruned-вариант. Базовый H3 video VAE — H3-VAE-MT (`lovartai/H3-VAE-MT`, зафиксированная ревизия в `config/models.lock.json`); веса загружаются в runtime и не входят в Docker-образ. Pika использует LoRA `pika_h3_flex_ref2va_comfy_bf16`, 6 шагов, до 9 изображений и motion-video. `execution_enabled: true` — конфигурация, не подтверждение качества.
 - LTX 2.5 и Wan 2.1 VACE удалены.
 
 ## Проверки
@@ -129,7 +129,7 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH='/Applications/Google Chrome.app/Contents/Ma
 
 Unit и mocked E2E не доказывают работу GPU. Реальные H3 Ref2V, RelayVSR, медиа-проверка и download выполняются отдельно на согласованном инстансе.
 
-## Проверено на новом инстансе 2026-10-06
+## Историческая проверка на инстансе 2026-10-06 (unpruned; не отражает текущий manifest)
 
 - Все 7 файлов текущего unpruned Ref2V/SeedVR2 manifest прошли проверку размера и SHA-256. Unpruned diffusion `minimax_h3_ref2va_int8_convrot.safetensors`: 34 038 894 550 байт, SHA-256 `9eef934046a0671bc8a5daf87100705e1478419c574cfde70c50fbe6885f76a9`.
 - Исторический H3 smoke использовал ошибочный pruned checkpoint и не считается proof unpruned. После успешного unpruned smoke удалён только точный старый `minimax_h3_ref2va_pruned_int8_convrot.safetensors`; пользовательские результаты не удалялись.
@@ -159,14 +159,14 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 
 - В шаге «Параметры» Pika выбор «Движок: ComfyUI / Tela», по умолчанию ComfyUI. API — поле `engine` режима `pika`: `comfyui` или `tela`; `tela` вместе с `guides` или `draftToFull` даёт 400.
 - Tela — `sfumato-ai/tela` `v0.5.8` (BUSL-1.1; бесплатно для бизнеса с оборотом до $1 млн), бинарник `/opt/tela/bin/tela` в образе, архив проверяется по SHA-256 из `config/components.lock.json`.
-- Backend запускает `tela render` на те же int8-веса, что и Pika: `--checkpoint` полной или pruned модели, `--text-encoder` int8, LoRA Pika `:1.0:fold` и «Реализм лиц» `:<сила>:fold`, `--sampler lcm` с узлами Pika, `--ref` картинок (`match` → площадь кадра в Мп), видео и аудио, `--size`, `--frames`, `--seed`, `--audio generate`, промт из файла. Модели ищутся по абсолютным путям и через `COMFYUI_MODELS`; `TELA_MODELS` — свой каталог Tela.
+- Backend запускает `tela render` на pruned int8 checkpoint и int8 text encoder, LoRA Pika `:1.0:fold` и «Реализм лиц» `:<сила>:fold`, `--sampler lcm` с узлами Pika, `--ref` картинок (`match` → площадь кадра в Мп), видео и аудио, `--size`, `--frames`, `--seed`, `--audio generate`, промт из файла. Модели ищутся по абсолютным путям и через `COMFYUI_MODELS`; `TELA_MODELS` — свой каталог Tela.
 - Перед запуском — пустая очередь ComfyUI, затем `POST /free` ComfyUI, чтобы освободить видеопамять; пока идёт рендер Tela, новые задачи ComfyUI не запускаются. Отмена завершает группу процессов Tela. Статус показывает последнюю строку вывода Tela; процента нет.
-- Комплекты `pika_h3_flex_ref2va_tela` и `pika_h3_flex_ref2va_pruned_tela` = комплект Pika + видео-VAE `minimax_h3_video_vae_int8_convrot.safetensors` (2,8 ГБ), которым Tela декодирует видео.
-- Не проверено на GPU: загрузка полной (не pruned) int8 в Tela, формат наших LoRA, качество и скорость относительно ComfyUI.
+- Единственный комплект Tela `pika_h3_flex_ref2va_pruned_tela` использует pruned checkpoint и включает дополнительный видео-VAE `minimax_h3_video_vae_int8_convrot.safetensors` для Tela; H3-VAE-MT отдельно используется ComfyUI workflow.
+- Не проверено на GPU: формат наших LoRA, качество и скорость относительно ComfyUI.
 
 ## Pika: «Реализм лиц»
 
-- Необязательная LoRA `fal/MiniMax-H3-Realism-People-LoRA` @ `039cc857` (`h3-realism-people-t2v-i2v-r2v.safetensors`, 131 МБ, rank 32, MiniMax H3 Community License) входит в оба комплекта Pika.
+- Необязательная LoRA `fal/MiniMax-H3-Realism-People-LoRA` @ `039cc857` (`h3-realism-people-t2v-i2v-r2v.safetensors`, 131 МБ, rank 32, MiniMax H3 Community License) входит в комплекты Pika для ComfyUI и Tela; оба используют pruned checkpoint.
 - В шаге «Параметры» выбор «Выкл» / «Мягко 0.6» / «Средне 0.8» / «Полностью 1.0»; API — поле `realismStrength` режима `pika` (`null`, 0.6, 0.8, 1.0, иначе 400).
 - При включении граф добавляет `LoraLoaderModelOnly` (узел 17) после LoRA Pika, сэмплер и guider «Черновик → полный размер» берут модель из него; промт автоматически начинается с триггера `r34l1sm`, если он уже не написан.
 - Не проверено на GPU: совместное действие с LoRA Pika и работа на int8/pruned модели (LoRA обучена на полной H3).

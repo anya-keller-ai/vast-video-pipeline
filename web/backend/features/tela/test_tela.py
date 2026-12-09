@@ -24,7 +24,7 @@ def render(**overrides: object) -> TelaPikaRender:
         "resolution": "standard",
         "seed": 42,
         "ref_image_size": "match",
-        "model_variant": "full",
+        "model_variant": "pruned",
         "realism_strength": None,
     }
     values.update(overrides)
@@ -52,7 +52,9 @@ class TelaPikaArgsTests(unittest.TestCase):
         self.assertEqual(args[:2], ["/opt/tela/bin/tela", "render"])
         self.assertEqual(
             flag_values(args, "--checkpoint"),
-            ["/models/diffusion_models/minimax_h3_ref2va_int8_convrot.safetensors"],
+            [
+                "/models/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+            ],
         )
         self.assertEqual(
             flag_values(args, "--text-encoder"),
@@ -128,7 +130,7 @@ class TelaPikaArgsTests(unittest.TestCase):
             ({"reference_images": ()}, "референс"),
             ({"ref_image_size": "huge"}, "match или max"),
             ({"realism_strength": 0.5}, "0.6, 0.8 или 1.0"),
-            ({"model_variant": "tiny"}, "full или pruned"),
+            ({"model_variant": "tiny"}, "только pruned"),
         ):
             with (
                 self.subTest(overrides=overrides),

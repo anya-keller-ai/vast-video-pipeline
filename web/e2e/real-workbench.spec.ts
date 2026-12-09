@@ -182,7 +182,7 @@ test('H3 Regenerate shows license issues as a warning instead of blocking a read
 
 
 test('shows current model download speed and ETA from recent bundle snapshots', async ({ page }) => {
-    const bundleId = 'pika_h3_flex_ref2va'
+    const bundleId = 'pika_h3_flex_ref2va_pruned'
     const bundleSpec = modelManifest.bundles.find((bundle) => bundle.id === bundleId)
     if (bundleSpec === undefined) {
         throw new Error(`Missing test bundle ${bundleId}`)
@@ -275,7 +275,7 @@ test('real Pika mode sends prompt, all nine images and video then previews serve
         referenceImageIds: Array.from({ length: 9 }, () => expect.any(String) as unknown), referenceVideoId: expect.any(String),
         referenceAudioIds: [expect.any(String) as unknown, expect.any(String) as unknown],
         durationSeconds: 8, resolution: 'draft', seed: expect.any(Number), refImageSize: 'match',
-        modelVariant: 'full', realismStrength: null, engine: 'comfyui', draftToFull: false, draftVideoId: null,
+        modelVariant: 'pruned', realismStrength: null, engine: 'comfyui', draftToFull: false, draftVideoId: null,
     })
     await expect(page.getByText('Mock', { exact: true })).toHaveCount(0)
 })
@@ -305,7 +305,7 @@ test('real Pika mode renders with the Tela engine and its own bundle', async ({ 
     await promptBox(page).fill('<Picture 1> walks through a garden.')
     await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
     await expectRealOutput(page, 'generation')
-    expect(requests.at(-1)).toEqual(expect.objectContaining({ mode: 'pika', engine: 'tela', modelVariant: 'full' }))
+    expect(requests.at(-1)).toEqual(expect.objectContaining({ mode: 'pika', engine: 'tela', modelVariant: 'pruned' }))
     expect(requests.at(-1)).not.toHaveProperty('guides')
 })
 
@@ -328,11 +328,10 @@ test('real Pika mode sends the chosen realism LoRA strength', async ({ page }) =
     expect(requests.at(-1)).toEqual(expect.objectContaining({ mode: 'pika', realismStrength: 0.8, prompt: '<Picture 1> smiles at the camera.' }))
 })
 
-test('real Pika mode sends the pruned model variant and checks its own bundle', async ({ page }) => {
+test('real Pika mode uses the pruned model and its bundle by default', async ({ page }) => {
     const requests = await mockRealApi(page)
     await page.locator('#generation-images').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: PNG_FIXTURE })
-    await page.getByRole('radio', { name: /Облегчённая \(pruned\)/ }).check()
-    await expect(page.getByRole('region', { name: 'Комплект Pika H3 Flex · Ref2VA · pruned' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Комплект Pika H3 Flex · Ref2VA' })).toBeVisible()
     await promptBox(page).fill('<Picture 1> walks through a garden.')
     await page.getByRole('button', { name: 'Сгенерировать видео', exact: true }).click()
     await expectRealOutput(page, 'generation')

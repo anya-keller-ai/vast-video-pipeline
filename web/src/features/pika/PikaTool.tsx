@@ -32,11 +32,6 @@ const AUDIO_ACCEPT = 'audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/ogg,audio/
 
 type PikaMode = 'new' | 'refine'
 
-const MODEL_VARIANT_OPTIONS = [
-    { value: 'full', title: 'Полная', description: 'Исходная модель H3, на которой обучали Pika.', meta: 'int8 · 34 ГБ' },
-    { value: 'pruned', title: 'Облегчённая (pruned)', description: 'Меньше и легче по памяти; качество с LoRA Pika не проверено.', meta: 'int8 · 21 ГБ' },
-] as const
-
 const ENGINE_OPTIONS = [
     { value: 'comfyui', title: 'ComfyUI', description: 'Все возможности Pika, включая опорные кадры и уточнение черновика.' },
     { value: 'tela', title: 'Tela', description: 'Движок C++/CUDA, по замерам авторов быстрее. Без опорных кадров и уточнения черновика.', meta: 'бета' },
@@ -75,7 +70,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
     const [duration, setDuration] = createSignal<number>(H3_DURATION_OPTIONS[0]?.seconds ?? 0)
     const [resolution, setResolution] = createSignal<H3Resolution>('standard')
     const [refImageSize, setRefImageSize] = createSignal<RefImageSize>('match')
-    const [modelVariant, setModelVariant] = createSignal<PikaModelVariant>('full')
+    const modelVariant: PikaModelVariant = 'pruned'
     const [engine, setEngine] = createSignal<PikaEngine>('comfyui')
     const [realism, setRealism] = createSignal<RealismChoice>('off')
     const [imageError, setImageError] = createSignal<string | null>(null)
@@ -92,7 +87,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
     const frameCount = () => h3FrameCountForDuration(duration())
     const guideLimit = () => frameCount() ?? 0
     const tela = () => engine() === 'tela'
-    const bundleId = () => PIKA_BUNDLE_IDS[engine()][modelVariant()]
+    const bundleId = () => PIKA_BUNDLE_IDS[engine()]
     // Tela has no frame guides and no draft refinement: those keep ComfyUI.
     const engineLockReason = (): string | null => {
         if (refine()) return '«Черновик → полный размер» работает только в ComfyUI.'
@@ -144,7 +139,7 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
                 resolution: refine() ? 'standard' : resolution(),
                 seed: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER),
                 refImageSize: refImageSize(),
-                modelVariant: modelVariant(),
+                modelVariant,
                 realismStrength: REALISM_STRENGTHS[realism()],
                 engine: engine(),
                 draftToFull: refine(),
@@ -412,18 +407,6 @@ export function PikaTool(props: { active: boolean; kicker: string; models: Model
                 <Show when={tela()}>
                     <p class="field__help">Tela рендерит Pika на тех же int8-весах и LoRA; нужен свой комплект с видео-VAE int8. Опорные кадры и «Черновик → полный размер» доступны только в ComfyUI.</p>
                 </Show>
-                <RadioCards
-                    name="pika-model-variant"
-                    legend="Модель H3"
-                    options={MODEL_VARIANT_OPTIONS}
-                    value={modelVariant()}
-                    disabled={busy()}
-                    columns={2}
-                    onChange={(value) => {
-                        setModelVariant(value)
-                        edited()
-                    }}
-                />
                 <RadioCards
                     name="pika-realism"
                     legend="Реализм лиц"

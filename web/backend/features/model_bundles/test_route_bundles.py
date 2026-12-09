@@ -44,15 +44,13 @@ def _bundle_model_filenames(registry: ModelRegistry, bundle_id: str) -> set[str]
 
 
 class RouteModelBundleTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.registry = load_model_registry(MODEL_MANIFEST_PATH)
-
     def test_h3_regenerate_bundles_match_each_pinned_route(self) -> None:
         self.assertEqual(set(OPEN_H3_BUNDLES), set(ROUTES))
+        registry = load_model_registry(MODEL_MANIFEST_PATH)
         for route, bundle_id in OPEN_H3_BUNDLES.items():
             with self.subTest(route=route):
                 expected = _workflow_model_filenames(load_open_h3_workflow(route))
-                actual = _bundle_model_filenames(self.registry, bundle_id)
+                actual = _bundle_model_filenames(registry, bundle_id)
                 self.assertEqual(actual, expected)
 
     def test_open_h3_ic_resolutions_share_the_same_bundle(self) -> None:

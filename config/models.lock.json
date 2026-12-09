@@ -18,14 +18,14 @@
         },
         {
             "id": "h3_video_vae",
-            "repository": "Comfy-Org/MiniMax-H3",
-            "source": "vae/minimax_h3_video_vae_fp16.safetensors",
+            "repository": "lovartai/H3-VAE-MT",
+            "source": "comfy/minimax_h3_video_vae_mt_fp16.safetensors",
             "target": "vae/minimax_h3_video_vae_fp16.safetensors",
-            "bytes": 5207808496,
-            "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
+            "bytes": 5207808528,
+            "sha256": "025977a74aef117795f030388b0cafd07e7dd1356d39310d6f17c803c17184ce",
             "required": true,
-            "license_review": "Проверить условия model card перед коммерческим использованием.",
-            "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
+            "license_review": "MiniMax H3 Community License Agreement; проверить условия перед коммерческим использованием.",
+            "revision": "16183521bfa3ced20b24c0e3ded1e0e458dd9f26",
             "format": "safetensors",
             "loader": "comfyui-vae"
         },
@@ -41,19 +41,6 @@
             "license_review": "Проверить условия model card перед коммерческим использованием.",
             "format": "safetensors-int8-convrot",
             "loader": "tela-video-vae"
-        },
-        {
-            "id": "h3_diffusion_ref2v_int8",
-            "repository": "Comfy-Org/MiniMax-H3",
-            "source": "diffusion_models/minimax_h3_ref2va_int8_convrot.safetensors",
-            "target": "diffusion_models/minimax_h3_ref2va_int8_convrot.safetensors",
-            "bytes": 34038894550,
-            "sha256": "9eef934046a0671bc8a5daf87100705e1478419c574cfde70c50fbe6885f76a9",
-            "required": true,
-            "license_review": "Проверить условия model card перед коммерческим использованием.",
-            "revision": "912b6e38b2092ec4d2e86d24183e0d59ea059d48",
-            "format": "safetensors-int8-convrot",
-            "loader": "comfyui-distorch-unet"
         },
         {
             "id": "h3_text_encoder_int8",
@@ -401,7 +388,7 @@
             "assets": [
                 "h3_audio_vae",
                 "h3_video_vae",
-                "h3_diffusion_ref2v_int8",
+                "h3_diffusion_ref2va_pruned_int8",
                 "h3_text_encoder_int8"
             ],
             "runtime": "comfyui",
@@ -410,43 +397,8 @@
             ]
         },
         {
-            "id": "pika_h3_flex_ref2va",
-            "title": "Pika H3 Flex · Ref2VA",
-            "assets": [
-                "h3_audio_vae",
-                "h3_video_vae",
-                "h3_diffusion_ref2v_int8",
-                "h3_text_encoder_int8",
-                "pika_h3_flex_ref2va_lora",
-                "h3_realism_people_lora"
-            ],
-            "runtime": "comfyui",
-            "workflows": [
-                "pika_h3_flex_ref2va"
-            ],
-            "execution_enabled": true
-        },
-        {
-            "id": "pika_h3_flex_ref2va_tela",
-            "title": "Pika H3 Flex · Ref2VA · Tela",
-            "assets": [
-                "h3_audio_vae",
-                "h3_video_vae",
-                "h3_diffusion_ref2v_int8",
-                "h3_text_encoder_int8",
-                "pika_h3_flex_ref2va_lora",
-                "h3_realism_people_lora",
-                "h3_video_vae_int8"
-            ],
-            "runtime": "tela",
-            "workflows": [
-                "pika_tela_ref2va"
-            ],
-            "execution_enabled": true
-        },
-        {
             "id": "pika_h3_flex_ref2va_pruned",
-            "title": "Pika H3 Flex · Ref2VA · pruned",
+            "title": "Pika H3 Flex · Ref2VA",
             "assets": [
                 "h3_audio_vae",
                 "h3_video_vae",
@@ -463,7 +415,7 @@
         },
         {
             "id": "pika_h3_flex_ref2va_pruned_tela",
-            "title": "Pika H3 Flex · Ref2VA · pruned · Tela",
+            "title": "Pika H3 Flex · Ref2VA · Tela",
             "assets": [
                 "h3_audio_vae",
                 "h3_video_vae",
@@ -524,7 +476,7 @@
                 "h3_latent_upscaler_3d_fp16",
                 "h3_lms_sharp_r64",
                 "h3_open_regenerate_ic_comfy_bf16",
-                "h3_diffusion_ref2v_int8",
+                "h3_diffusion_ref2va_pruned_int8",
                 "h3_video_vae",
                 "h3_text_encoder_int8"
             ],

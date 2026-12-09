@@ -387,6 +387,6 @@ class NodePreflightTests(unittest.IsolatedAsyncioTestCase):
         self,
     ) -> None:
         manager = await self.make_manager(("A",), frozenset({"A", "B"}))
-        await manager._require_nodes("pika_h3_flex_ref2va")  # pyright: ignore[reportPrivateUsage]
+        await manager._require_nodes("pika_h3_flex_ref2va_pruned")  # pyright: ignore[reportPrivateUsage]
         empty = await self.make_manager((), frozenset())
         await empty._require_nodes("h3_base")  # pyright: ignore[reportPrivateUsage]
