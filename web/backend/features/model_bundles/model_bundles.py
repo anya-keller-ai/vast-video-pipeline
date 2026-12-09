@@ -545,7 +545,7 @@ class ModelBundleManager:
                 return
             self._verified_signatures[asset.id] = (signature, check.ready)
         except asyncio.CancelledError:
-            logger.info("Verification of %s was cancelled", asset.id)
+            logger.warning("Verification of %s was cancelled", asset.id)
             raise
         except OSError:
             logger.warning("Verification of %s failed", asset.id, exc_info=True)
