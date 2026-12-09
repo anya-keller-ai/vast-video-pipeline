@@ -246,8 +246,7 @@ def _build_draft_to_full_nodes(
                 "latent_image": _link("66"),
             },
         ),
-        "71f": node("WorkbenchH3FreeBeforeDecode", {"samples": _link("71")}),
-        "72": node("VAEDecode", {"samples": _link("71f"), "vae": _link("3")}),
+        "72": node("VAEDecode", {"samples": _link("71"), "vae": _link("3")}),
         "73": node(
             "CreateVideo",
             {

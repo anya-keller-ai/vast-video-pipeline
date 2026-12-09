@@ -1160,7 +1160,7 @@
         {
           "name": "samples",
           "type": "LATENT",
-          "link": 4033
+          "link": 4028
         },
         {
           "name": "vae",
@@ -1344,39 +1344,6 @@
         "mp4",
         "h264",
         "auto"
-      ]
-    },
-    {
-      "id": 26,
-      "type": "WorkbenchH3FreeBeforeDecode",
-      "pos": [
-        2360,
-        320
-      ],
-      "size": [
-        220,
-        46
-      ],
-      "flags": {},
-      "order": 0,
-      "mode": 0,
-      "properties": {},
-      "inputs": [
-        {
-          "name": "samples",
-          "type": "LATENT",
-          "link": 4028
-        }
-      ],
-      "outputs": [
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "links": [
-            4033
-          ],
-          "slot_index": 0
-        }
       ]
     }
   ],
@@ -1585,7 +1552,7 @@
       4028,
       22,
       0,
-      26,
+      23,
       0,
       "LATENT"
     ],
@@ -1612,14 +1579,6 @@
       23,
       1,
       "VAE"
-    ],
-    [
-      4033,
-      26,
-      0,
-      23,
-      0,
-      "LATENT"
     ]
   ],
   "groups": [

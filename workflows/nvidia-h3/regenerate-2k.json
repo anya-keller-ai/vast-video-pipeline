@@ -768,7 +768,7 @@
         {
           "name": "samples",
           "type": "LATENT",
-          "link": 36
+          "link": 24
         },
         {
           "name": "vae",
@@ -939,39 +939,6 @@
       ],
       "color": "#232",
       "bgcolor": "#353"
-    },
-    {
-      "id": 29,
-      "type": "WorkbenchH3FreeBeforeDecode",
-      "pos": [
-        3580,
-        814
-      ],
-      "size": [
-        220,
-        46
-      ],
-      "flags": {},
-      "order": 0,
-      "mode": 0,
-      "properties": {},
-      "inputs": [
-        {
-          "name": "samples",
-          "type": "LATENT",
-          "link": 24
-        }
-      ],
-      "outputs": [
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "links": [
-            36
-          ],
-          "slot_index": 0
-        }
-      ]
     }
   ],
   "links": [
@@ -1115,7 +1082,7 @@
       24,
       23,
       0,
-      29,
+      25,
       0,
       "LATENT"
     ],
@@ -1174,14 +1141,6 @@
       28,
       0,
       "VIDEO"
-    ],
-    [
-      36,
-      29,
-      0,
-      25,
-      0,
-      "LATENT"
     ]
   ],
   "groups": [
