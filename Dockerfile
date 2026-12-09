@@ -78,6 +78,8 @@ COPY comfy_nodes/vendor/ComfyUI-OpenH3Regenerate2KIC /opt/ComfyUI/custom_nodes/C
 COPY comfy_nodes/vendor/ComfyUI-H3-FaceRefine /opt/ComfyUI/custom_nodes/ComfyUI-H3-FaceRefine
 COPY comfy_nodes/vendor/ComfyUI-Impact-Pack /opt/ComfyUI/custom_nodes/ComfyUI-Impact-Pack
 
+RUN echo "dc90d8b8505f7160110b4122fb78348b232877e2928f7049c6833dcebde3f18c  /opt/ComfyUI/custom_nodes/ComfyUI-OpenH3Regenerate2KIC/assets/silence_audio_124f.safetensors" | sha256sum --check
+
 RUN python -m pip install --no-cache-dir \
         -r /opt/ComfyUI/requirements.txt \
         "transformers==${TRANSFORMERS_VERSION}" \

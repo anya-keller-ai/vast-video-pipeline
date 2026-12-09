@@ -24,6 +24,7 @@ workspace/
 *.jpg
 *.jpeg
 *.safetensors
+!comfy_nodes/vendor/ComfyUI-OpenH3Regenerate2KIC/assets/silence_audio_124f.safetensors
 *.gguf
 *.pth
 *.bin
