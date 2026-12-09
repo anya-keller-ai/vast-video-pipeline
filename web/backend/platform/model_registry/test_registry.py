@@ -248,6 +248,11 @@ class ModelManifestTests(unittest.TestCase):
         self.assertFalse(
             any(asset.id.startswith("hy_q5_") for asset in registry.assets)
         )
+        for scale in ("x2", "x4"):
+            relay_nodes = bundles_by_id[f"relayvsr_{scale}"].required_nodes
+            self.assertIn("WorkbenchRelayVSRStream", relay_nodes)
+            self.assertNotIn("VSRDecode", relay_nodes)
+            self.assertNotIn("SaveVideo", relay_nodes)
 
     def test_locks_official_unpruned_ref2v_int8_checkpoint(self) -> None:
         manifest_path = PROJECT_ROOT / "config" / "models.lock.json"

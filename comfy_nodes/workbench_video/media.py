@@ -1,15 +1,12 @@
-"""ffprobe parsing and colour handling for the chunked interpolation node.
-
-Pure functions only (no ComfyUI imports) so they can be tested anywhere.
-"""
+"""Pure video metadata parsing shared by Workbench ComfyUI nodes."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import cast
 
-# ffmpeg matrix name -> (-colorspace, -color_primaries, -color_trc) tags
 COLOR_TAGS: dict[str, tuple[str, str, str]] = {
     "bt709": ("bt709", "bt709", "bt709"),
     "bt601": ("smpte170m", "smpte170m", "smpte170m"),
@@ -28,11 +25,7 @@ class VideoInfo:
 
 
 def choose_color_matrix(tag: str | None, height: int) -> str:
-    """Matrix used both to decode the source and to encode the result.
-
-    A tagged source keeps its matrix; an untagged one follows the common player
-    convention (BT.709 from 720 lines up, BT.601 below).
-    """
+    """Keep a tagged matrix; otherwise use the common 720-line convention."""
     if tag == "bt709":
         return "bt709"
     if tag in _BT601_TAGS:
@@ -51,12 +44,30 @@ def parse_fraction(text: object) -> Fraction | None:
     return value if value > 0 else None
 
 
-def parse_ffprobe(payload: dict[str, object]) -> VideoInfo:
-    streams = payload.get("streams")
-    if not isinstance(streams, list):
+def _string_keyed_object(value: object) -> dict[str, object] | None:
+    if not isinstance(value, dict):
+        return None
+    object_value = cast(dict[object, object], value)
+    if not all(isinstance(key, str) for key in object_value):
+        return None
+    return cast(dict[str, object], object_value)
+
+
+def parse_ffprobe(payload: object) -> VideoInfo:
+    payload_object = _string_keyed_object(payload)
+    streams_value = (
+        payload_object.get("streams") if payload_object is not None else None
+    )
+    if not isinstance(streams_value, list):
         raise ValueError("ffprobe не вернул потоки.")
+    streams_list = cast(list[object], streams_value)
+    streams = [
+        stream
+        for value in streams_list
+        if (stream := _string_keyed_object(value)) is not None
+    ]
     video = next(
-        (s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"),
+        (stream for stream in streams if stream.get("codec_type") == "video"),
         None,
     )
     if video is None:
@@ -64,7 +75,9 @@ def parse_ffprobe(payload: dict[str, object]) -> VideoInfo:
     width, height = video.get("width"), video.get("height")
     if (
         not isinstance(width, int)
+        or isinstance(width, bool)
         or not isinstance(height, int)
+        or isinstance(height, bool)
         or min(width, height) <= 0
     ):
         raise ValueError("Не удалось определить размер видео.")
@@ -86,9 +99,7 @@ def parse_ffprobe(payload: dict[str, object]) -> VideoInfo:
         if math.isfinite(duration) and duration > 0:
             estimated = max(1, round(duration * float(fps)))
 
-    has_audio = any(
-        isinstance(s, dict) and s.get("codec_type") == "audio" for s in streams
-    )
+    has_audio = any(stream.get("codec_type") == "audio" for stream in streams)
     tag = video.get("color_space")
     return VideoInfo(
         width=width,

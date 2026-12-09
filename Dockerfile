@@ -28,6 +28,7 @@ ARG PYTHON_VERSION=3.12
 
 ENV DEBIAN_FRONTEND=noninteractive \
     COMFYUI_ROOT=/opt/ComfyUI \
+    PYTHONPATH=/opt/ComfyUI:/opt/ComfyUI/custom_nodes \
     TELA_BIN=/opt/tela/bin/tela \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -101,6 +102,8 @@ RUN curl --fail --location --retry 3 --output /tmp/tela.tar.gz \
 COPY config /opt/vast/config
 COPY scripts /opt/vast/scripts
 COPY comfy_nodes/workbench_interpolate /opt/ComfyUI/custom_nodes/workbench_interpolate
+COPY comfy_nodes/workbench_relayvsr /opt/ComfyUI/custom_nodes/workbench_relayvsr
+COPY comfy_nodes/workbench_video /opt/ComfyUI/workbench_video
 COPY comfy_nodes/viggle_remake /opt/ComfyUI/custom_nodes/ComfyUI-Viggle-Remake
 COPY comfy_nodes/workbench_h3 /opt/ComfyUI/custom_nodes/workbench_h3
 COPY workflows /opt/vast/workflows
@@ -113,7 +116,8 @@ RUN chmod +x /opt/vast/scripts/*.sh \
     && mkdir -p /workspace/ComfyUI/models /workspace/ComfyUI/input /workspace/ComfyUI/output /workspace/ComfyUI/temp \
     && rm -rf /opt/ComfyUI/models \
     && ln -s /workspace/ComfyUI/models /opt/ComfyUI/models \
-    && python -m compileall -q /opt/ComfyUI/custom_nodes/workbench_interpolate /opt/ComfyUI/custom_nodes/workbench_h3 /opt/vast/web/backend \
+    && python -m compileall -q /opt/ComfyUI/custom_nodes/workbench_interpolate /opt/ComfyUI/custom_nodes/workbench_relayvsr /opt/ComfyUI/workbench_video /opt/ComfyUI/custom_nodes/workbench_h3 /opt/vast/web/backend \
+    && PYTHONPATH=/opt/ComfyUI:/opt/ComfyUI/custom_nodes python -c "import asyncio, workbench_relayvsr; extension = asyncio.run(workbench_relayvsr.comfy_entrypoint()); nodes = asyncio.run(extension.get_node_list()); assert [node.__name__ for node in nodes] == ['WorkbenchRelayVSRStream']; nodes[0].define_schema()" \
     && python -c "import aiohttp, sys; major, minor = (int(part) for part in aiohttp.__version__.split('.')[:2]); sys.exit(0 if (major, minor) >= (3, 12) and major < 4 else 'aiohttp 3.12+ (<4) is required, found ' + aiohttp.__version__)" \
     && PYTHONPATH=/opt/vast python -c "import web.backend.application" \
     && test -f /opt/vast/web/dist/index.html

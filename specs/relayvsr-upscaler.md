@@ -25,15 +25,15 @@ RelayVSR — быстрый апскейлер видео: большая Wan-м
    - `relayvsr_x4`: `diffusion_models/relayvsr_x4_int8_convrot.safetensors` (5 164 179 952 Б, `21303b3c…2a2e`) +
      `vae/relayvsr_flash_vae_x4_fp32.safetensors` (127 759 784 Б, `7b8b8c99…f714`).
    Полные SHA-256 берутся из API Hugging Face при правке манифеста.
-3. `config/custom-nodes.lock.json` — узлы RelayVSR встроенные (`comfy_extras/nodes_wan.py`); комплекты
-   требуют классов `RelayVSRConditioning`, `VSRDecode`, `UNETLoader`, `VAELoader`, `KSampler`,
-   `GetVideoComponents`, `CreateVideo`, `SaveVideo`, `LoadVideo` (проверка через `/object_info` перед запуском).
+3. `config/custom-nodes.lock.json` — `RelayVSRConditioning` встроенный (`comfy_extras/nodes_wan.py`); комплекты
+   требуют классы `LoadVideo`, `GetVideoComponents`, `UNETLoader`, `VAELoader`, `RelayVSRConditioning`,
+   `KSampler` и `WorkbenchRelayVSRStream` (проверка через `/object_info` перед запуском).
 4. Backend, новый модуль `features/relayvsr`:
-   - `build_relayvsr_prompt(job_id, video_filename, scale, seed)` — граф как в официальном шаблоне
-     `utility_relayvsr_video_x2_upscale.json`: `LoadVideo` → `GetVideoComponents` → `UNETLoader` (weight_dtype
-     `default`) + `VAELoader` → `RelayVSRConditioning` → `KSampler` (positive = negative = выход conditioning,
-     steps 1, cfg 1, `euler`, `simple`, denoise 1) → `VSRDecode` (detail 1.0, те же исходные кадры) →
-     `CreateVideo` (FPS и звук исходника, codec `none`) → `SaveVideo` (mp4, h264);
+   - `build_relayvsr_prompt(job_id, video_filename, scale, seed)` — граф строит опорные кадры штатными
+     `LoadVideo` → `GetVideoComponents` → `UNETLoader` (weight_dtype `default`) + `VAELoader` →
+     `RelayVSRConditioning` → `KSampler` (positive = negative = выход conditioning, steps 1, cfg 1,
+     `euler`, `simple`, denoise 1), затем `WorkbenchRelayVSRStream` декодирует RelayFlash по кадру,
+     пишет MP4 H.264 по мере готовности и подхватывает аудио/FPS исходного файла;
    - `relayvsr_bundle_id(scale)` → `relayvsr_x2` / `relayvsr_x4`.
    `features/jobs`: режим `relayvsr` (`start_relayvsr(video_id, scale)`), проверка комплекта и узлов как у FlashVSR.
    `features/api`: `POST /api/jobs` с `mode=relayvsr`, `videoId`, `scale ∈ {2, 4}`.
@@ -46,8 +46,10 @@ RelayVSR — быстрый апскейлер видео: большая Wan-м
 
 ## Детали и риски
 
-- Весь клип декодируется в память как IMAGE. Для H3-клипов (до 362 кадров 1344×768 → ×2) это ~18 ГБ RAM
-  на выходе; длинные или большие видео могут не поместиться. В интерфейсе — предупреждение, как у интерполяции.
+- Следующая спецификация `specs/relayvsr-streaming-output.md` заменяет цепочку `VSRDecode → CreateVideo → SaveVideo`
+  на `WorkbenchRelayVSRStream`: полный decoded output tensor не создаётся. Исходный IMAGE batch и латенты
+  всё ещё поступают целиком от штатных ComfyUI узлов. Реальный GPU smoke-test остаётся необходим для оценки
+  RAM, FPS, длительности, аудио и качества.
 - Обновление ComfyUI затрагивает все режимы и закреплённые узлы (MultiGPU, KJNodes, H3 Turbo, Context Loop,
   FlashVSR+, SeedVR2, WAS, Latent Upscaler). Локально это не проверить: после публикации нужен прогон на GPU.
   Прежний образ `sha-a921be0` остаётся в Docker Hub как запасной.

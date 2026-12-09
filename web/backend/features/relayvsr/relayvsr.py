@@ -1,8 +1,8 @@
-"""RelayVSR upscaling graph built on the native ComfyUI nodes.
+"""RelayVSR sampling graph with Workbench's bounded-output streaming node.
 
-Mirrors the official Comfy-Org template `utility_relayvsr_video_x2_upscale.json`:
-the Wan model paints sparse keyframes in one step and the Flash decoder
-carries them across every frame of the low-quality video.
+The native Wan conditioning and sampler follow the Comfy-Org template; the
+native VSRDecode/CreateVideo/SaveVideo tail is replaced to avoid a full output
+IMAGE tensor in host memory.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from ...platform.comfy import ComfyPrompt, node
 from ...platform.model_registry import model_filename
 
 RELAYVSR_SCALES = (2, 4)
-RELAYVSR_SAVE_NODE_ID = "9"
+RELAYVSR_SAVE_NODE_ID = "7"
 RELAYVSR_BUNDLE_PREFIX = "relayvsr_x"
 
 
@@ -68,27 +68,16 @@ def build_relayvsr_prompt(
                 "denoise": 1.0,
             },
         ),
-        "7": node(
-            "VSRDecode",
-            {"vae": ["4", 0], "samples": ["6", 0], "images": ["2", 0], "detail": 1.0},
-        ),
-        "8": node(
-            "CreateVideo",
-            {
-                "images": ["7", 0],
-                "audio": ["2", 1],
-                "fps": ["2", 2],
-                "codec": "none",
-            },
-        ),
         RELAYVSR_SAVE_NODE_ID: node(
-            "SaveVideo",
+            "WorkbenchRelayVSRStream",
             {
-                "video": ["8", 0],
+                "vae": ["4", 0],
+                "samples": ["6", 0],
+                "images": ["2", 0],
+                "source_video": video_filename,
+                "detail": 1.0,
                 "filename_prefix": f"workbench/jobs/{job_id}/relayvsr-x{scale}",
-                "format": "mp4",
-                "format.codec": "h264",
-                "format.codec.encoding": "auto",
+                "crf": 18,
             },
         ),
     }

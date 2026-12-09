@@ -1476,9 +1476,7 @@ def _node_label(mode: JobMode, node_id: str) -> str:
             "4": "Загружаю Flash-декодер RelayVSR.",
             "5": "Готовлю опорные кадры RelayVSR.",
             "6": "Рисую опорные кадры RelayVSR.",
-            "7": "Восстанавливаю все кадры Flash-декодером.",
-            "8": "Собираю видео и сохраняю звук.",
-            RELAYVSR_SAVE_NODE_ID: "Сохраняю MP4.",
+            RELAYVSR_SAVE_NODE_ID: "Потоково декодирую и сохраняю MP4.",
         }
     else:
         labels = {}

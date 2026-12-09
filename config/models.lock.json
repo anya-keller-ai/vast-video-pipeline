@@ -565,9 +565,7 @@
                 "VAELoader",
                 "RelayVSRConditioning",
                 "KSampler",
-                "VSRDecode",
-                "CreateVideo",
-                "SaveVideo"
+                "WorkbenchRelayVSRStream"
             ]
         },
         {
@@ -589,9 +587,7 @@
                 "VAELoader",
                 "RelayVSRConditioning",
                 "KSampler",
-                "VSRDecode",
-                "CreateVideo",
-                "SaveVideo"
+                "WorkbenchRelayVSRStream"
             ]
         },
         {

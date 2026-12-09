@@ -23,9 +23,9 @@ import torch
 from comfy import model_management
 from comfy_api.latest import ComfyExtension, io, ui
 from comfy_extras.nodes_frame_interpolation import FrameInterpolate
+from workbench_video import COLOR_TAGS, VideoInfo, parse_ffprobe
 
 from .chunking import interpolate_in_chunks, output_frame_count
-from .media import COLOR_TAGS, VideoInfo, parse_ffprobe
 
 log = logging.getLogger(__name__)
 

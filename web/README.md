@@ -173,9 +173,9 @@ Unit и mocked E2E не доказывают работу GPU. Реальные 
 
 ## RelayVSR ×2 и ×4
 
-- Один инструмент с выбором ×2/×4 на встроенных узлах ComfyUI `RelayVSRConditioning` и `VSRDecode` (с ComfyUI `2f8943324e`; образ закрепляет `8c0b9b2e`). Граф в `web/backend/features/relayvsr/` повторяет официальный шаблон `utility_relayvsr_video_x2_upscale.json`: `LoadVideo` → `GetVideoComponents` → `UNETLoader` + `VAELoader` → `RelayVSRConditioning` → `KSampler` (1 шаг, cfg 1, euler/simple) → `VSRDecode` → `CreateVideo` (FPS и звук исходника) → `SaveVideo`. API: `POST /api/jobs` с `mode=relayvsr`, `videoId`, `scale` 2 или 4.
+- Один инструмент с выбором ×2/×4. Граф: `LoadVideo` → `GetVideoComponents` → `UNETLoader` + `VAELoader` → `RelayVSRConditioning` → `KSampler` (1 шаг, cfg 1, euler/simple) → `WorkbenchRelayVSRStream`. Узел декодирует RelayFlash по кадру и сразу передаёт RGB в H.264 encoder, используя исходный файл для аудио и точного FPS. API: `POST /api/jobs` с `mode=relayvsr`, `videoId`, `scale` 2 или 4.
 - Веса `Comfy-Org/RelayVSR` @ `202c35eb` (Apache-2.0, перепаковка `kopper/RelayVSR` и `lightx2v/RelayVSR_X2`): комплекты `relayvsr_x2` и `relayvsr_x4` — INT8 Wan 5,2 ГБ + Flash-декодер 128 МБ каждый. Масштаб задаётся парой файлов; смешивать ×2 и ×4 нельзя.
-- Весь клип декодируется в память: для H3-клипа ×2 это ~18 ГБ RAM. Не проверено на GPU: скорость, память и качество на RTX 4090, а также работа остальных режимов после обновления ComfyUI.
+- Полный decoded output tensor больше не создаётся; исходные кадры пока остаются batch в RAM как вход штатных `LoadVideo`/`GetVideoComponents`. Потоковый H.264 файл сохраняет порядок кадров, исходный FPS и аудио. На GPU пока не проверены OOM-порог, скорость и качество нового узла.
 
 ## Аудио-референсы (Pika UI и legacy H3 API)
 

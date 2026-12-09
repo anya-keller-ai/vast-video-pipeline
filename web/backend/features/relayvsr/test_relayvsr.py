@@ -11,7 +11,7 @@ from .relayvsr import (
 
 
 class RelayVsrWorkflowTests(unittest.TestCase):
-    def test_follows_the_official_template_graph(self) -> None:
+    def test_streaming_output_replaces_full_video_batch_nodes(self) -> None:
         graph = build_relayvsr_prompt("job-1", "source.mp4", 2, seed=7)
 
         classes = {node_id: node["class_type"] for node_id, node in graph.items()}
@@ -24,11 +24,12 @@ class RelayVsrWorkflowTests(unittest.TestCase):
                 "4": "VAELoader",
                 "5": "RelayVSRConditioning",
                 "6": "KSampler",
-                "7": "VSRDecode",
-                "8": "CreateVideo",
-                RELAYVSR_SAVE_NODE_ID: "SaveVideo",
+                RELAYVSR_SAVE_NODE_ID: "WorkbenchRelayVSRStream",
             },
         )
+        self.assertNotIn("VSRDecode", classes.values())
+        self.assertNotIn("CreateVideo", classes.values())
+        self.assertNotIn("SaveVideo", classes.values())
         sampler = graph["6"]["inputs"]
         self.assertEqual(sampler["positive"], ["5", 0])
         self.assertEqual(sampler["negative"], ["5", 0])
@@ -39,16 +40,14 @@ class RelayVsrWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(sampler["scheduler"], "simple")
         self.assertEqual(sampler["seed"], 7)
-        decode = graph["7"]["inputs"]
-        self.assertEqual(decode["images"], ["2", 0])
-        self.assertEqual(decode["samples"], ["6", 0])
-        video = graph["8"]["inputs"]
-        self.assertEqual(video["fps"], ["2", 2])
-        self.assertEqual(video["audio"], ["2", 1])
-        self.assertEqual(
-            graph[RELAYVSR_SAVE_NODE_ID]["inputs"]["filename_prefix"],
-            "workbench/jobs/job-1/relayvsr-x2",
-        )
+        stream = graph[RELAYVSR_SAVE_NODE_ID]["inputs"]
+        self.assertEqual(stream["vae"], ["4", 0])
+        self.assertEqual(stream["samples"], ["6", 0])
+        self.assertEqual(stream["images"], ["2", 0])
+        self.assertEqual(stream["source_video"], "source.mp4")
+        self.assertEqual(stream["detail"], 1.0)
+        self.assertEqual(stream["crf"], 18)
+        self.assertEqual(stream["filename_prefix"], "workbench/jobs/job-1/relayvsr-x2")
 
     def test_scale_selects_the_matching_checkpoint_pair(self) -> None:
         for scale in (2, 4):

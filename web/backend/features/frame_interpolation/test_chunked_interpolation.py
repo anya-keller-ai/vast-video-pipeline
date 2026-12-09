@@ -23,7 +23,7 @@ chunking = _load_chunking()
 
 
 def _load_media() -> ModuleType:
-    path = PROJECT_ROOT / "comfy_nodes" / "workbench_interpolate" / "media.py"
+    path = PROJECT_ROOT / "comfy_nodes" / "workbench_video" / "media.py"
     spec = importlib.util.spec_from_file_location("workbench_media", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
