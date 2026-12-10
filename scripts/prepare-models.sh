@@ -9,7 +9,7 @@ cache_root=${HF_CACHE_ROOT:-"$model_root/.hf-cache"}
 bundle_id=""
 if [[ $# -gt 0 ]]; then
 	if [[ $# -ne 2 || $1 != "--bundle" || -z "$2" ]]; then
-		echo "ERROR: expected optional arguments: --bundle <bundle-id>" >&2
+		echo "BUNDLE_ERROR Ожидается необязательный аргумент --bundle <bundle-id>." >&2
 		exit 2
 	fi
 	bundle_id=$2
@@ -22,7 +22,7 @@ lock_path="$model_root/.prepare-models.lock"
 
 mkdir -p "$model_root" "$bundle_staging_root" "$cache_root"
 if ! mkdir "$lock_path" 2>/dev/null; then
-	echo "ERROR: another model preparation is running or lock is stale: $lock_path" >&2
+	echo "BUNDLE_ERROR Загрузка моделей уже запущена или осталась блокировка предыдущей загрузки." >&2
 	exit 1
 fi
 cleanup() {
@@ -34,7 +34,7 @@ command -v hf >/dev/null 2>&1 || {
 	echo "WARN: Hugging Face CLI 'hf' is not installed; only direct-URL models can be fetched." >&2
 }
 command -v sha256sum >/dev/null 2>&1 || {
-	echo "ERROR: sha256sum is required." >&2
+	echo "BUNDLE_ERROR Для проверки моделей необходима команда sha256sum." >&2
 	exit 1
 }
 
@@ -46,11 +46,11 @@ export HF_HUB_DISABLE_PROGRESS_BARS=${HF_HUB_DISABLE_PROGRESS_BARS:-0}
 unset HF_HOME HF_XET_CACHE
 
 if [[ ! -f "$manifest_path" ]]; then
-	echo "ERROR: model manifest does not exist: $manifest_path" >&2
+	echo "BUNDLE_ERROR Не найден манифест моделей." >&2
 	exit 1
 fi
 
-mapfile -t entries < <(
+if ! manifest_entries=$(
 	python3 - "$manifest_path" "$bundle_id" <<'PY'
 import json
 import sys
@@ -84,10 +84,19 @@ for model in models:
     )
     print("\t".join(fields))
 PY
-)
+); then
+	echo 'BUNDLE_ERROR Не удалось прочитать список моделей из манифеста.' >&2
+	exit 1
+fi
+entries=()
+if [[ -n "$manifest_entries" ]]; then
+	while IFS= read -r entry; do
+		entries+=("$entry")
+	done <<<"$manifest_entries"
+fi
 
 if [[ ${#entries[@]} -eq 0 ]]; then
-	echo "ERROR: selected model bundle contains no files." >&2
+	echo "BUNDLE_ERROR В выбранном комплекте нет файлов." >&2
 	exit 1
 fi
 
@@ -103,79 +112,110 @@ done
 minimum_free_bytes=${MIN_FREE_BYTES:-21474836480}
 required_kb=$(((missing_bytes + minimum_free_bytes) / 1024))
 if [[ "$available_kb" -lt "$required_kb" ]]; then
-	echo "ERROR: insufficient disk space. Need about $((required_kb / 1024 / 1024)) GiB including headroom." >&2
+	echo "BUNDLE_ERROR Недостаточно места на диске: нужно около $((required_kb / 1024 / 1024)) ГиБ с запасом." >&2
 	exit 1
 fi
 
-# Downloads, size-checks and SHA-256-verifies one manifest entry, then moves it into place.
+report_model_error() {
+	printf 'MODEL_ERROR %s: %s\n' "$1" "$2" >&2
+}
+
+verify_model() {
+	local model_id=$1 path=$2 expected_bytes=$3 expected_sha256=$4
+	local actual_bytes checksum actual_sha256
+	if ! actual_bytes=$(stat -c '%s' "$path"); then
+		report_model_error "$model_id" 'Не удалось прочитать размер файла.'
+		return 1
+	fi
+	if [[ "$actual_bytes" -ne "$expected_bytes" ]]; then
+		report_model_error "$model_id" "Размер файла не совпадает: ожидалось $expected_bytes байт, получено $actual_bytes."
+		return 1
+	fi
+	printf 'VERIFY %s\n' "$model_id"
+	if ! checksum=$(sha256sum <"$path"); then
+		report_model_error "$model_id" 'Не удалось прочитать файл для вычисления SHA-256.'
+		return 1
+	fi
+	actual_sha256=${checksum%% *}
+	if ! [[ "$actual_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+		report_model_error "$model_id" 'Не удалось получить SHA-256 файла.'
+		return 1
+	fi
+	if [[ "$actual_sha256" != "$expected_sha256" ]]; then
+		report_model_error "$model_id" "SHA-256 не совпадает: ожидалось $expected_sha256, получено $actual_sha256."
+		return 1
+	fi
+}
+
+# Downloads and verifies one manifest entry before moving it into place.
 process_model() {
 	local entry=$1
 	local model_id repository revision source target expected_bytes expected_sha256 download_url
 	IFS=$'\t' read -r model_id repository revision source target expected_bytes expected_sha256 download_url <<<"$entry"
 	local destination="$model_root/$target"
 	local staging_path="$bundle_staging_root/$source"
-	mkdir -p "$(dirname "$staging_path")" "$(dirname "$destination")"
-
-	if [[ -L "$destination" ]]; then
-		echo "ERROR: model target is a symbolic link; remove it manually: $destination" >&2
+	if ! mkdir -p "$(dirname "$staging_path")" "$(dirname "$destination")"; then
+		report_model_error "$model_id" 'Не удалось создать каталог модели.'
 		return 1
 	fi
-	if [[ -e "$destination" ]]; then
-		if [[ ! -f "$destination" ]] || [[ $(stat -c '%s' "$destination") -ne "$expected_bytes" ]]; then
-			echo "ERROR: model target exists with an invalid size; remove it manually: $destination" >&2
+
+	if [[ -L "$destination" || (-e "$destination" && ! -f "$destination") ]]; then
+		report_model_error "$model_id" 'Целевой путь модели не является обычным файлом.'
+		return 1
+	fi
+	if [[ -f "$destination" ]]; then
+		verify_model "$model_id" "$destination" "$expected_bytes" "$expected_sha256" || return 1
+		printf 'OK %s\n' "$model_id"
+		return 0
+	fi
+
+	if [[ -L "$staging_path" || (-e "$staging_path" && ! -f "$staging_path") ]]; then
+		report_model_error "$model_id" 'Временный путь модели не является обычным файлом.'
+		return 1
+	fi
+	if [[ ! -f "$staging_path" ]]; then
+		printf 'GET %s\n' "$model_id"
+		if [[ -n "$download_url" ]]; then
+			local partial_path="$staging_path.partial"
+			if [[ -L "$partial_path" || (-e "$partial_path" && ! -f "$partial_path") ]]; then
+				report_model_error "$model_id" 'Путь частичной загрузки не является обычным файлом.'
+				return 1
+			fi
+			if ! curl --fail --location --retry 3 --retry-delay 5 --output "$partial_path" "$download_url"; then
+				report_model_error "$model_id" 'Скачивание по прямой ссылке завершилось ошибкой.'
+				return 1
+			fi
+			if ! mv "$partial_path" "$staging_path"; then
+				report_model_error "$model_id" 'Не удалось сохранить скачанный файл во временной папке.'
+				return 1
+			fi
+		elif ! hf download "$repository" "$source" --revision "$revision" --local-dir "$bundle_staging_root"; then
+			report_model_error "$model_id" 'Скачивание с Hugging Face завершилось ошибкой.'
 			return 1
 		fi
-		echo "VERIFY $model_id"
-		local existing_sha256
-		existing_sha256=$(sha256sum "$destination" | awk '{ print $1 }')
-		if [[ "$existing_sha256" == "$expected_sha256" ]]; then
-			echo "OK   $model_id"
-			return 0
-		fi
-		echo "ERROR: model target has an invalid checksum; remove it manually: $destination" >&2
-		return 1
 	fi
 
-	echo "GET  $model_id"
-	if [[ -n "$download_url" ]]; then
-		curl --fail --location --retry 3 --retry-delay 5 --output "$staging_path" "$download_url" || return 1
-	else
-		hf download "$repository" "$source" \
-			--revision "$revision" \
-			--local-dir "$bundle_staging_root" || return 1
-	fi
-
-	if [[ ! -f "$staging_path" ]]; then
-		echo "ERROR: download did not produce $staging_path" >&2
+	if [[ ! -f "$staging_path" || -L "$staging_path" ]]; then
+		report_model_error "$model_id" 'После скачивания нет обычного файла во временной папке.'
 		return 1
 	fi
-	local actual_bytes
-	actual_bytes=$(stat -c '%s' "$staging_path")
-	if [[ "$actual_bytes" -ne "$expected_bytes" ]]; then
-		echo "ERROR: byte count mismatch for $model_id: $actual_bytes != $expected_bytes" >&2
-		return 1
-	fi
-	echo "VERIFY $model_id"
-	local actual_sha256
-	actual_sha256=$(sha256sum "$staging_path" | awk '{ print $1 }')
-	if [[ "$actual_sha256" != "$expected_sha256" ]]; then
-		echo "ERROR: checksum mismatch for $model_id; staged file removed, run the download again" >&2
-		rm -f "$staging_path"
-		return 1
-	fi
+	verify_model "$model_id" "$staging_path" "$expected_bytes" "$expected_sha256" || return 1
 	if [[ -e "$destination" || -L "$destination" ]]; then
-		echo "ERROR: model target appeared during download; preserving staged file: $destination" >&2
+		report_model_error "$model_id" 'Целевой файл появился во время загрузки. Временный файл сохранён.'
 		return 1
 	fi
-	mv "$staging_path" "$destination" || return 1
-	echo "DONE $model_id"
+	if ! mv "$staging_path" "$destination"; then
+		report_model_error "$model_id" 'Не удалось перенести проверенный файл в каталог моделей.'
+		return 1
+	fi
+	printf 'DONE %s\n' "$model_id"
 }
 
 failure_log="$model_root/.staging/last-failures.txt"
 mkdir -p "$(dirname "$failure_log")"
 : >"$failure_log"
 
-# Parallel jobs cannot report which model failed through `wait -n`; each failure is recorded here.
+# Keep the failed model IDs available for diagnostics.
 record_failure() {
 	local model_id
 	model_id=$(cut -f1 <<<"$1")
@@ -185,7 +225,7 @@ record_failure() {
 
 max_jobs=${MODEL_DOWNLOAD_JOBS:-3}
 if ! [[ "$max_jobs" =~ ^[1-9][0-9]*$ ]]; then
-	echo "ERROR: MODEL_DOWNLOAD_JOBS must be a positive integer: $max_jobs" >&2
+	echo "BUNDLE_ERROR MODEL_DOWNLOAD_JOBS должен быть положительным целым числом." >&2
 	exit 2
 fi
 if ((max_jobs > 1)); then
@@ -193,29 +233,32 @@ if ((max_jobs > 1)); then
 	export HF_HUB_DISABLE_PROGRESS_BARS=1
 fi
 
-running=0
+pids=()
+started=0
+reaped=0
 failed=0
 for entry in "${entries[@]}"; do
-	if ((failed)); then
-		break
-	fi
-	if ((running >= max_jobs)); then
-		if ! wait -n; then
+	if ((started - reaped >= max_jobs)); then
+		if ! wait "${pids[reaped]}"; then
 			failed=1
-		fi
-		running=$((running - 1))
-		if ((failed)); then
 			break
 		fi
+		reaped=$((reaped + 1))
 	fi
-	(process_model "$entry" || record_failure "$entry") &
-	running=$((running + 1))
+	(
+		if ! process_model "$entry"; then
+			record_failure "$entry"
+			exit 1
+		fi
+	) &
+	pids[started]=$!
+	started=$((started + 1))
 done
-while ((running > 0)); do
-	if ! wait -n; then
+while ((reaped < started)); do
+	if ! wait "${pids[reaped]}"; then
 		failed=1
 	fi
-	running=$((running - 1))
+	reaped=$((reaped + 1))
 done
 
 if ((failed)); then

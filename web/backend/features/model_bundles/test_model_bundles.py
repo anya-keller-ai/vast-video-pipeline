@@ -101,6 +101,50 @@ class ModelBundleManagerTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         self.assertEqual(downloads, ["first"])
 
+    async def test_download_failure_keeps_first_model_diagnostic(self) -> None:
+        context = self.context
+        script = context.settings.prepare_models_script
+        script.parent.mkdir(parents=True, exist_ok=True)
+        _ = script.write_text(
+            "printf '%s\\n' 'MODEL_ERROR shared_asset: Ошибка чтения SHA-256.' "
+            + "'MODEL_ERROR private_asset: Другая ошибка.' "
+            + "'Failed models: shared_asset,private_asset'\nexit 1\n",
+            encoding="utf-8",
+        )
+        manager = context.manager
+        _ = await manager.start_download("first")
+        async with asyncio.timeout(5):
+            while True:
+                snapshot = await manager.snapshot()
+                if snapshot["activeDownloadBundleId"] is None:
+                    break
+                await asyncio.sleep(0.01)
+        bundle = next(item for item in snapshot["bundles"] if item["id"] == "first")
+        self.assertEqual(bundle["phase"], "error")
+        self.assertEqual(bundle["error"], "shared_asset: Ошибка чтения SHA-256.")
+
+    async def test_cancel_does_not_report_diagnostic_as_failure(self) -> None:
+        context = self.context
+        script = context.settings.prepare_models_script
+        script.parent.mkdir(parents=True, exist_ok=True)
+        _ = script.write_text(
+            "printf '%s\\n' 'MODEL_ERROR shared_asset: Ошибка.' 'GET private_asset'\n"
+            + "exec sleep 30\n",
+            encoding="utf-8",
+        )
+        manager = context.manager
+        _ = await manager.start_download("first")
+        async with asyncio.timeout(5):
+            while True:
+                snapshot = await manager.snapshot()
+                first = next(b for b in snapshot["bundles"] if b["id"] == "first")
+                if any(a["status"] == "downloading" for a in first["assets"]):
+                    break
+                await asyncio.sleep(0.01)
+            cancelled = await manager.cancel_download("first")
+        self.assertEqual(cancelled["phase"], "waiting")
+        self.assertIsNone(cancelled["error"])
+
     async def test_download_is_blocked_when_connection_is_not_real(self) -> None:
         context = self.context
         manager = ModelBundleManager(
@@ -164,7 +208,7 @@ class ModelBundleManagerTests(unittest.IsolatedAsyncioTestCase):
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def parallel_download(bundle: ModelBundleSpec) -> None:
+        async def parallel_download(_bundle: ModelBundleSpec) -> None:
             manager._consume_output(  # pyright: ignore[reportPrivateUsage]
                 "GET  shared_asset\nGET  private_asset\nVERIFY private_asset\n"
             )

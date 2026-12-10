@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import codecs
 import contextlib
 import logging
 import os
@@ -118,7 +119,7 @@ class ModelBundleManager:
         self._verification_tasks: dict[str, asyncio.Task[None]] = {}
         self._bundle_in_use: set[str] = set()
         self._output_buffer: str = ""
-        self._last_output_line: str = ""
+        self._first_download_error: str | None = None
         self._cancel_requested: bool = False
         self._snapshot_lock: asyncio.Lock = asyncio.Lock()
         self._operation_lock: asyncio.Lock = asyncio.Lock()
@@ -208,7 +209,7 @@ class ModelBundleManager:
         self._error_bundle_id = None
         self._cancel_requested = False
         self._output_buffer = ""
-        self._last_output_line = ""
+        self._first_download_error = None
         self._download_task = asyncio.create_task(self._download_runner(bundle))
         return await self._bundle_snapshot(bundle)
 
@@ -576,15 +577,16 @@ class ModelBundleManager:
             output = self._process.stdout
             if output is None:
                 raise RuntimeError("Не удалось открыть журнал загрузки моделей.")
+            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
             while chunk := await output.read(8_192):
-                self._consume_output(chunk.decode("utf-8", errors="replace"))
-            self._consume_output("\n", flush=True)
+                self._consume_output(decoder.decode(chunk))
+            self._consume_output(decoder.decode(b"", final=True) + "\n", flush=True)
             return_code = await self._process.wait()
             if return_code != 0:
                 if self._cancel_requested:
                     return
                 raise RuntimeError(
-                    self._last_output_line[-1_000:]
+                    self._first_download_error
                     or f"Загрузка завершилась с кодом {return_code}."
                 )
             self._current_message = "Загрузка и проверка комплекта завершены."
@@ -617,7 +619,15 @@ class ModelBundleManager:
     def _consume_line(self, line: str) -> None:
         if not line:
             return
-        self._last_output_line = line
+        diagnostic = re.fullmatch(r"MODEL_ERROR ([A-Za-z0-9_.-]+): (.+)", line)
+        if diagnostic is not None and diagnostic[1] in self._assets:
+            if self._first_download_error is None:
+                self._first_download_error = f"{diagnostic[1]}: {diagnostic[2]}"[:1_000]
+            return
+        if line.startswith("BUNDLE_ERROR "):
+            if self._first_download_error is None:
+                self._first_download_error = line.removeprefix("BUNDLE_ERROR ")[:1_000]
+            return
         match = re.match(r"(?:GET|DONE|VERIFY|OK)\s+([A-Za-z0-9_.-]+)", line)
         if match is not None:
             asset_id = match.group(1)
@@ -664,10 +674,10 @@ class ModelBundleManager:
 
     def _partial_bytes(self, bundle: ModelBundleSpec, asset: ModelSpec) -> int:
         stage = self._staging_path(bundle, asset)
-        try:
-            sizes = [stage.stat().st_size]
-        except OSError:
-            sizes = []
+        sizes: list[int] = []
+        for path in (stage, stage.with_name(f"{stage.name}.partial")):
+            with contextlib.suppress(OSError):
+                sizes.append(path.stat().st_size)
         cache_dir = (
             self._settings.model_root
             / ".staging"
@@ -692,7 +702,7 @@ class ModelBundleManager:
         target = self._model_path(asset)
         staging = self._staging_path(bundle, asset)
         root = self._settings.model_root.resolve()
-        paths = (target, staging)
+        paths = (target, staging, staging.with_name(f"{staging.name}.partial"))
         cache_dir = (
             self._settings.model_root
             / ".staging"
